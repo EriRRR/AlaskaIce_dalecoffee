@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Coffee } from 'lucide-react';
+import { resolveOptimizedImage } from '../data/menu';
 
 interface ResilientImageProps {
   src: string;
   alt: string;
   className?: string;
   fallbackLabel?: string;
+  priority?: boolean;
 }
 
 export function ResilientImage({
@@ -13,8 +15,14 @@ export function ResilientImage({
   alt,
   className = '',
   fallbackLabel = 'Alaska Ice · Dale Coffee',
+  priority = false,
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);
+  const optimizedSrc = resolveOptimizedImage(src);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [optimizedSrc]);
 
   if (hasError) {
     return (
@@ -31,12 +39,14 @@ export function ResilientImage({
 
   return (
     <img
-      src={src}
+      src={optimizedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={className}
-      loading="eager"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'auto'}
     />
   );
 }

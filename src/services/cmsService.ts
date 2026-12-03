@@ -79,7 +79,9 @@ function slugifyId(text: string, fallback = 'item'): string {
 export function validateImageUrlOrEmpty(val: string): string {
   const trimmed = val.trim();
   if (!trimmed) return '';
-  const validLocal = /^\/assets\/aistudio\/[a-zA-Z0-9_\-]+\.(png|jpg|jpeg|webp)$/.test(trimmed);
+  const validLocal =
+    /^\/assets\/aistudio\/[a-zA-Z0-9_\-]+\.(png|jpg|jpeg|webp)$/.test(trimmed) ||
+    /^\/src\/assets\/images\/[a-zA-Z0-9_\-]+\.(png|jpg|jpeg|webp)$/.test(trimmed);
   const validHttps = /^https:\/\/[^\s]+$/.test(trimmed);
   const validData = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed);
   if (!validLocal && !validHttps && !validData) {
@@ -333,6 +335,41 @@ export async function deleteMenuItem(id: string): Promise<void> {
 export async function seedInitialMenu(uid: string): Promise<void> {
   try {
     const batch = writeBatch(db);
+    for (const item of INITIAL_MENU_SEED) {
+      batch.set(doc(db, 'menuItems', item.id), {
+        name: item.name,
+        category: item.category,
+        description: item.description,
+        price16: item.price16,
+        price20: item.price20,
+        available: item.available,
+        featured: item.featured,
+        highlightNote: item.highlightNote,
+        imageUrl: item.imageUrl,
+        sortOrder: item.sortOrder,
+        updatedBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'menuItems');
+  }
+}
+
+export async function resetMenuToBaseSeed(
+  uid: string,
+  existingIds: string[]
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    const keepIds = new Set(INITIAL_MENU_SEED.map((item) => item.id));
+    for (const id of existingIds) {
+      if (!keepIds.has(id)) {
+        batch.delete(doc(db, 'menuItems', id));
+      }
+    }
     for (const item of INITIAL_MENU_SEED) {
       batch.set(doc(db, 'menuItems', item.id), {
         name: item.name,

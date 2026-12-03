@@ -1,4 +1,4 @@
-import { FormEvent, MouseEvent, useEffect, useState } from 'react';
+import { FormEvent, MouseEvent, Suspense, lazy, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { motion, MotionConfig } from 'motion/react';
 import {
@@ -9,6 +9,7 @@ import {
   Copy,
   ExternalLink,
   MapPin,
+  MessageCircle,
   Phone,
 } from 'lucide-react';
 import {
@@ -29,7 +30,6 @@ import { MenuCatalog } from './components/MenuCatalog';
 import { Navbar } from './components/Navbar';
 import { PostsSection } from './components/PostsSection';
 import { ResilientImage } from './components/ResilientImage';
-import { SellerMenuPanel } from './components/SellerMenuPanel';
 import { SpecialtyShowcase } from './components/SpecialtyShowcase';
 import {
   StaffStatus,
@@ -39,6 +39,25 @@ import {
   subscribeToSiteConfig,
   verifyStaffRole,
 } from './services/cmsService';
+
+const SellerMenuPanel = lazy(() =>
+  import('./components/SellerMenuPanel').then((mod) => ({
+    default: mod.SellerMenuPanel,
+  }))
+);
+
+function buildWhatsAppUrl(phoneRaw: string, message?: string): string {
+  const digits = phoneRaw.replace(/\D/g, '');
+  const normalized =
+    digits.length === 8 ? `504${digits}` : digits || '50498004520';
+  const base = `https://wa.me/${normalized}`;
+  return message ? `${base}?text=${encodeURIComponent(message)}` : base;
+}
+
+function buildInstagramUrl(handleRaw: string): string {
+  const cleaned = handleRaw.trim().replace(/^@+/, '').replace(/\s+/g, '');
+  return `https://www.instagram.com/${cleaned || 'alaskaice.hn'}/`;
+}
 
 function LandingPage() {
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
@@ -55,6 +74,7 @@ function LandingPage() {
   const [role, setRole] = useState<StaffStatus>({ isOwner: false, isStaff: false });
 
   const [sellerPanelOpen, setSellerPanelOpen] = useState(false);
+  const [sellerPanelLoaded, setSellerPanelLoaded] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
 
   const [contactName, setContactName] = useState('');
@@ -65,6 +85,7 @@ function LandingPage() {
   const [contactMessage, setContactMessage] = useState('');
   const [contactError, setContactError] = useState('');
   const [contactSent, setContactSent] = useState(false);
+  const [whatsappHref, setWhatsappHref] = useState('');
 
   useEffect(() => {
     const unsubSite = subscribeToSiteConfig(
@@ -137,7 +158,7 @@ function LandingPage() {
       label: 'Cafés fríos, frappés y sodas',
     },
     {
-      value: Number.isFinite(minPrice) ? `Desde ${formatHNL(minPrice)}` : 'L 70',
+      value: Number.isFinite(minPrice) ? `Desde ${formatHNL(minPrice)}` : 'Desde L 85',
       label: 'Precios claros en barra',
     },
   ];
@@ -170,6 +191,11 @@ function LandingPage() {
     }
   };
 
+  const openSellerPanel = () => {
+    setSellerPanelLoaded(true);
+    setSellerPanelOpen(true);
+  };
+
   const handleContactSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (contactName.trim().length < 2) {
@@ -185,7 +211,26 @@ function LandingPage() {
       return;
     }
     setContactError('');
+
+    const formattedText = [
+      `Hola Alaska Ice · Dale Coffee`,
+      `Motivo: ${inquiryType}`,
+      `Nombre: ${contactName.trim()}`,
+      `Contacto: ${contactInfo.trim()}`,
+      `Mensaje: ${contactMessage.trim()}`,
+    ].join('\n');
+
+    const waUrl = buildWhatsAppUrl(siteConfig.whatsapp, formattedText);
+    setWhatsappHref(waUrl);
     setContactSent(true);
+
+    const anchor = document.createElement('a');
+    anchor.href = waUrl;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
   };
 
   return (
@@ -249,6 +294,7 @@ function LandingPage() {
                 >
                   <div className="flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl overflow-hidden bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
                     <ResilientImage
+                      priority
                       src={siteConfig.heroImage}
                       alt={siteConfig.heroTitle}
                       fallbackLabel="Alaska Ice · Dale Coffee"
@@ -310,7 +356,7 @@ function LandingPage() {
             items={activeMenuItems}
             loading={menuLoading}
             isAuthorized={role.isStaff}
-            onOpenSellerPanel={() => setSellerPanelOpen(true)}
+            onOpenSellerPanel={openSellerPanel}
           />
 
           {/* Section 4: Posts / Novedades */}
@@ -464,9 +510,25 @@ function LandingPage() {
                         <p className="text-sm font-semibold text-[var(--ink-primary)]">
                           Contacto directo
                         </p>
-                        <p className="text-sm text-[var(--ink-secondary)] mt-0.5 tabular-nums">
-                          WhatsApp: {siteConfig.whatsapp} · Instagram: {siteConfig.instagram}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-secondary)] mt-0.5 tabular-nums">
+                          <a
+                            href={buildWhatsAppUrl(siteConfig.whatsapp)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-[var(--accent-cobalt)] underline underline-offset-4 transition-colors"
+                          >
+                            WhatsApp: {siteConfig.whatsapp}
+                          </a>
+                          <span aria-hidden="true">·</span>
+                          <a
+                            href={buildInstagramUrl(siteConfig.instagram)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-[var(--accent-cobalt)] underline underline-offset-4 transition-colors"
+                          >
+                            Instagram: {siteConfig.instagram}
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -484,37 +546,45 @@ function LandingPage() {
                           aria-hidden="true"
                         />
                         <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)] mb-2">
-                          Gracias por escribirnos, {contactName}
+                          Tu mensaje está listo para WhatsApp, {contactName}
                         </h3>
                         <p className="text-sm text-[var(--ink-secondary)] max-w-md mb-6 leading-relaxed">
-                          Recibimos tu mensaje sobre{' '}
+                          Preparamos tu consulta sobre{' '}
                           <span className="font-semibold text-[var(--ink-primary)]">
                             {inquiryType}
-                          </span>{' '}
-                          y te contactaremos muy pronto a{' '}
-                          <span className="font-semibold text-[var(--ink-primary)]">
-                            {contactInfo}
                           </span>
-                          .
+                          . Si no se abrió automáticamente, haz clic abajo para enviarlo directo a nuestra barra.
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setContactSent(false);
-                            setContactName('');
-                            setContactInfo('');
-                            setContactMessage('');
-                          }}
-                          className="px-5 py-2.5 min-h-[42px] bg-[var(--ink-primary)] hover:bg-[var(--accent-cobalt)] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                        >
-                          Enviar otro mensaje
-                        </button>
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          <a
+                            href={whatsappHref || buildWhatsAppUrl(siteConfig.whatsapp)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors"
+                          >
+                            <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                            <span>Abrir en WhatsApp</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setContactSent(false);
+                              setContactName('');
+                              setContactInfo('');
+                              setContactMessage('');
+                              setWhatsappHref('');
+                            }}
+                            className="px-5 py-2.5 min-h-[42px] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-primary)] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                          >
+                            Escribir otro mensaje
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <form onSubmit={handleContactSubmit} className="space-y-5">
                         <div>
                           <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)]">
-                            Escríbenos directamente
+                            Escríbenos directamente por WhatsApp
                           </h3>
                           <p className="text-sm text-[var(--ink-secondary)] mt-1">
                             Pregúntanos por horarios, ingredientes o cotiza nuestra barra para tu próximo evento.
@@ -613,9 +683,10 @@ function LandingPage() {
 
                         <button
                           type="submit"
-                          className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
                         >
-                          Enviar mensaje
+                          <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                          <span>Enviar por WhatsApp</span>
                         </button>
                       </form>
                     )}
@@ -680,7 +751,7 @@ function LandingPage() {
               {(role.isStaff || !user) && (
                 <button
                   type="button"
-                  onClick={() => setSellerPanelOpen(true)}
+                  onClick={openSellerPanel}
                   className="hover:text-[var(--accent-cobalt)] text-[var(--ink-muted)] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {role.isStaff ? 'Panel CMS' : 'Acceso equipo'}
@@ -690,19 +761,23 @@ function LandingPage() {
           </div>
         </footer>
 
-        <SellerMenuPanel
-          isOpen={sellerPanelOpen}
-          onClose={() => setSellerPanelOpen(false)}
-          user={user}
-          authReady={authReady}
-          role={role}
-          items={activeMenuItems}
-          hasCloudMenu={hasCloudMenu}
-          posts={activePosts}
-          hasCloudPosts={hasCloudPosts}
-          siteConfig={siteConfig}
-          mediaAssets={mediaAssets}
-        />
+        {sellerPanelLoaded && (
+          <Suspense fallback={null}>
+            <SellerMenuPanel
+              isOpen={sellerPanelOpen}
+              onClose={() => setSellerPanelOpen(false)}
+              user={user}
+              authReady={authReady}
+              role={role}
+              items={activeMenuItems}
+              hasCloudMenu={hasCloudMenu}
+              posts={activePosts}
+              hasCloudPosts={hasCloudPosts}
+              siteConfig={siteConfig}
+              mediaAssets={mediaAssets}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );

@@ -50,6 +50,7 @@ service cloud.firestore {
       return val is string && val.size() <= 400000 && (
         val == ''
         || val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(png|jpg|jpeg|webp)$')
+        || val.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(png|jpg|jpeg|webp)$')
         || val.matches('^https://[^\\s]+$')
         || val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
       );

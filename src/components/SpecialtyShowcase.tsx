@@ -4,6 +4,7 @@ import {
   MenuItem,
   formatHNL,
   getPriceForSize,
+  resolveDrinkImage,
 } from '../data/menu';
 import { FadeInUp } from './FadeInUp';
 import { ResilientImage } from './ResilientImage';
@@ -58,7 +59,8 @@ function DrinkVisual({
   item: MenuItem;
   className?: string;
 }) {
-  if (!item.imageUrl) {
+  const resolved = resolveDrinkImage(item);
+  if (!resolved) {
     return (
       <div
         className={`flex flex-col justify-between p-8 bg-[var(--surface-subtle)] text-[var(--ink-primary)] ${className}`}
@@ -75,7 +77,7 @@ function DrinkVisual({
 
   return (
     <ResilientImage
-      src={item.imageUrl}
+      src={resolved}
       alt={item.name}
       fallbackLabel={item.name}
       className={className}

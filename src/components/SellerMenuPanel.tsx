@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  INITIAL_MENU_SEED,
   MENU_CATEGORIES,
   MediaAsset,
   MenuCategory,
@@ -29,9 +30,14 @@ import {
   SiteConfig,
   StaffMember,
   formatHNL,
+  resolveDrinkImage,
 } from '../data/menu';
 import { auth, googleProvider } from '../lib/firebase';
-import { compressImageFile } from '../lib/imageCompressor';
+import {
+  compressImageFileDetailed,
+  formatBytes,
+  optimizeImageFromUrl,
+} from '../lib/imageCompressor';
 import {
   MenuItemInput,
   PostItemInput,
@@ -43,6 +49,7 @@ import {
   deleteMenuItem,
   deletePostItem,
   removeStaffMember,
+  resetMenuToBaseSeed,
   saveSiteConfig,
   seedInitialMenu,
   seedInitialPosts,
@@ -192,13 +199,36 @@ export function SellerMenuPanel({
     setPanelError('');
     try {
       await seedInitialMenu(user.uid);
-      notify('Menú base guardado en la nube.');
+      notify('Menú base de 3 bebidas guardado en la nube.');
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al guardar menú.');
     } finally {
       setSaving(false);
     }
   };
+
+  const handleResetToThreeDrinks = async () => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await resetMenuToBaseSeed(
+        user.uid,
+        items.map((item) => item.id)
+      );
+      notify('Menú actualizado a solo las 3 bebidas base.');
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al actualizar menú.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const baseSeedIds = new Set(INITIAL_MENU_SEED.map((item) => item.id));
+  const hasExtraCloudItems =
+    hasCloudMenu &&
+    (items.length !== INITIAL_MENU_SEED.length ||
+      items.some((item) => !baseSeedIds.has(item.id)));
 
   const openCreateMenu = () => {
     setEditingMenuId(null);
@@ -391,14 +421,16 @@ export function SellerMenuPanel({
     setSaving(true);
     setPanelError('');
     try {
-      const compressed = await compressImageFile(file);
+      const result = await compressImageFileDetailed(file, 'gallery');
       const title =
         mediaTitle.trim() ||
         file.name.replace(/\.[^/.]+$/, '').slice(0, 60) ||
         'Foto cafetería';
-      await uploadMediaAsset(title, compressed, user.uid);
+      await uploadMediaAsset(title, result.dataUrl, user.uid);
       setMediaTitle('');
-      notify(`Imagen "${title}" guardada en galería.`);
+      notify(
+        `Imagen "${title}" optimizada a ${result.format.toUpperCase()} (${formatBytes(result.originalBytes)} → ${formatBytes(result.optimizedBytes)}).`
+      );
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al subir imagen.');
     } finally {
@@ -413,10 +445,16 @@ export function SellerMenuPanel({
     setSaving(true);
     setPanelError('');
     try {
-      await uploadMediaAsset(mediaTitle, mediaUrlInput, user.uid);
+      const outcome = await optimizeImageFromUrl(mediaUrlInput, 'gallery');
+      const title = mediaTitle.trim() || 'Imagen web';
+      await uploadMediaAsset(title, outcome.src, user.uid);
       setMediaTitle('');
       setMediaUrlInput('');
-      notify('Imagen agregada a galería.');
+      notify(
+        outcome.optimized && outcome.summary
+          ? `Imagen agregada (${outcome.summary}).`
+          : 'Imagen agregada a galería.'
+      );
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al guardar URL.');
     } finally {
@@ -629,7 +667,7 @@ export function SellerMenuPanel({
                   {!hasCloudMenu && (
                     <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-xs text-[var(--ink-secondary)]">
-                        Guarda el menú base en la nube para activar ediciones permanentes.
+                        Guarda las 3 bebidas base en la nube para activar ediciones permanentes.
                       </p>
                       <button
                         type="button"
@@ -639,6 +677,23 @@ export function SellerMenuPanel({
                       >
                         <Database className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Publicar menú base</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {hasExtraCloudItems && (
+                    <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-[var(--ink-secondary)]">
+                        Tienes bebidas anteriores guardadas en la nube. Puedes dejar solo las 3 bebidas principales con un clic.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={handleResetToThreeDrinks}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                      >
+                        <Database className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Dejar solo 3 bebidas</span>
                       </button>
                     </div>
                   )}
@@ -775,6 +830,7 @@ export function SellerMenuPanel({
                         }
                         mediaAssets={mediaAssets}
                         uid={user.uid}
+                        profile="drink"
                       />
 
                       <div>
@@ -834,6 +890,14 @@ export function SellerMenuPanel({
                         key={item.id}
                         className="p-3.5 flex items-center justify-between gap-3"
                       >
+                        <div className="w-11 h-11 rounded-lg overflow-hidden bg-[var(--surface-subtle)] border border-[var(--border-hairline)] shrink-0">
+                          <ResilientImage
+                            src={resolveDrinkImage(item)}
+                            alt={item.name}
+                            fallbackLabel={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-[var(--ink-muted)] tabular-nums">
                             {item.category} · {formatHNL(item.price16)} /{' '}
@@ -1026,6 +1090,7 @@ export function SellerMenuPanel({
                         }
                         mediaAssets={mediaAssets}
                         uid={user.uid}
+                        profile="post"
                       />
 
                       <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
@@ -1167,6 +1232,7 @@ export function SellerMenuPanel({
                       mediaAssets={mediaAssets}
                       uid={user.uid}
                       allowEmpty={false}
+                      profile="banner"
                     />
                   </div>
 
@@ -1198,6 +1264,7 @@ export function SellerMenuPanel({
                       mediaAssets={mediaAssets}
                       uid={user.uid}
                       allowEmpty={false}
+                      profile="banner"
                     />
                     <div className="grid grid-cols-1 gap-2.5 pt-2">
                       <input

@@ -76,26 +76,45 @@ export const MENU_CATEGORIES: MenuCategory[] = [
 
 export const POST_TAGS: PostTag[] = ['Novedad', 'Temporada', 'Evento', 'Promoción'];
 
+export const OPTIMIZED_IMAGE_MAP: Record<string, string> = {
+  '/assets/aistudio/image_c4be6e7e.png': '/assets/aistudio/alaska-iced-latte.webp',
+  '/assets/aistudio/image_f2695738.png': '/assets/aistudio/frappe-cookies-mocha.webp',
+  '/assets/aistudio/image_e9bab20c.png': '/assets/aistudio/soda-italiana-perlas.webp',
+  '/assets/aistudio/image_0e1f59a6.png': '/assets/aistudio/alaska-ice-letrero.webp',
+  '/src/assets/images/cold_brew_tonico_1796324377780.jpg':
+    '/assets/aistudio/cold-brew-tonico.webp',
+  '/src/assets/images/caramel_macchiato_ice_1796324377052.jpg':
+    '/assets/aistudio/caramel-macchiato-ice.webp',
+  '/src/assets/images/frappe_matcha_cream_1796324377340.jpg':
+    '/assets/aistudio/frappe-matcha-cream.webp',
+  '/src/assets/images/frappe_caramelo_espresso_1796324377939.jpg':
+    '/assets/aistudio/frappe-caramelo-espresso.webp',
+  '/src/assets/images/soda_mango_maracuya_1796324377807.jpg':
+    '/assets/aistudio/soda-mango-maracuya.webp',
+  '/src/assets/images/soda_mora_azul_1796324378452.jpg':
+    '/assets/aistudio/soda-mora-azul.webp',
+};
+
 export const PRESET_GALLERY: Array<{ id: string; title: string; src: string }> = [
   {
     id: 'preset-iced-latte',
-    title: 'Alaska Iced Latte (Vaso clásico)',
-    src: '/assets/aistudio/image_c4be6e7e.png',
+    title: 'Alaska Iced Latte',
+    src: '/assets/aistudio/alaska-iced-latte.webp',
   },
   {
     id: 'preset-frappe-oreo',
     title: 'Frappé Cookies & Mocha',
-    src: '/assets/aistudio/image_f2695738.png',
+    src: '/assets/aistudio/frappe-cookies-mocha.webp',
   },
   {
     id: 'preset-soda-perlas',
     title: 'Soda Italiana con Perlas Explosivas',
-    src: '/assets/aistudio/image_e9bab20c.png',
+    src: '/assets/aistudio/soda-italiana-perlas.webp',
   },
   {
     id: 'preset-neon-sign',
     title: 'Letrero Luminoso Alaska Ice',
-    src: '/assets/aistudio/image_0e1f59a6.png',
+    src: '/assets/aistudio/alaska-ice-letrero.webp',
   },
 ];
 
@@ -104,14 +123,14 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroTitle: 'Más que café, es actitud bajo cero.',
   heroSubtitle:
     'Cafés fríos con carácter, frappés cremosos de galleta y sodas italianas con perlas explosivas. Un emprendimiento hecho para refrescar tu día en nuestra barra.',
-  heroImage: '/assets/aistudio/image_c4be6e7e.png',
+  heroImage: '/assets/aistudio/alaska-iced-latte.webp',
   specialtiesKicker: 'Lo más pedido en barra',
   specialtiesTitle: 'Tres bebidas que definen nuestra barra fría',
   specialtiesSubtitle:
     'Cambia entre 16 oz y 20 oz para ver el precio exacto en lempiras antes de visitarnos.',
   storyKicker: 'Nuestro emprendimiento',
   storyTitle: 'Nacimos combinando café hondureño con el frío que despierta',
-  storyImage: '/assets/aistudio/image_0e1f59a6.png',
+  storyImage: '/assets/aistudio/alaska-ice-letrero.webp',
   pillar1Title: 'Café de altura preparado al instante',
   pillar1Body:
     'Usamos tueste medio de origen hondureño, extraído al momento y servido sobre hielo denso para conservar el cuerpo dulce del espresso sin que se agüe.',
@@ -146,7 +165,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     featured: true,
     highlightNote: 'Favorito de la barra',
-    imageUrl: '/assets/aistudio/image_c4be6e7e.png',
+    imageUrl: '/assets/aistudio/alaska-iced-latte.webp',
     sortOrder: 1,
   },
   {
@@ -160,7 +179,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     featured: true,
     highlightNote: 'Textura cremosa',
-    imageUrl: '/assets/aistudio/image_f2695738.png',
+    imageUrl: '/assets/aistudio/frappe-cookies-mocha.webp',
     sortOrder: 2,
   },
   {
@@ -174,106 +193,8 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     featured: true,
     highlightNote: 'Sin cafeína · Refrescante',
-    imageUrl: '/assets/aistudio/image_e9bab20c.png',
+    imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     sortOrder: 3,
-  },
-  {
-    id: 'cold-brew-tonico',
-    name: 'Cold Brew Tónico Cítrico',
-    category: 'Cafés Fríos',
-    description:
-      'Extracción en frío de 16 horas servida con agua tónica premium y piel fresca de naranja.',
-    price16: 95,
-    price20: 115,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 4,
-  },
-  {
-    id: 'americano-glacial',
-    name: 'Americano Glacial',
-    category: 'Cafés Fríos',
-    description:
-      'Espresso doble de tueste medio servido al instante sobre cubos de hielo de fusión lenta.',
-    price16: 70,
-    price20: 85,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 5,
-  },
-  {
-    id: 'caramel-macchiato-ice',
-    name: 'Caramel Macchiato Ice',
-    category: 'Cafés Fríos',
-    description:
-      'Leche fría texturizada, vainilla natural, espresso en capas y caramelo salado.',
-    price16: 95,
-    price20: 115,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 6,
-  },
-  {
-    id: 'frappe-matcha-cream',
-    name: 'Frappé Matcha Cream',
-    category: 'Frappés',
-    description:
-      'Té verde matcha ceremonial batido con hielo fino, leche sedosa y corona de crema batida.',
-    price16: 115,
-    price20: 135,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 7,
-  },
-  {
-    id: 'frappe-caramelo-espresso',
-    name: 'Frappé Caramelo & Espresso',
-    category: 'Frappés',
-    description:
-      'Mezcla cremosa de café tostado, toffee artesanal y crema batida ligera.',
-    price16: 105,
-    price20: 125,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 8,
-  },
-  {
-    id: 'soda-mango-maracuya',
-    name: 'Soda de Mango & Maracuyá',
-    category: 'Sodas Italianas',
-    description:
-      'Pulpa tropical burbujeante sobre hielo picado con perlas explosivas de lichi.',
-    price16: 95,
-    price20: 115,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 9,
-  },
-  {
-    id: 'soda-mora-azul',
-    name: 'Soda Mora Azul Glacial',
-    category: 'Sodas Italianas',
-    description:
-      'Notas cítricas de mora azul y limón amarillo con perlas explosivas de manzana verde.',
-    price16: 95,
-    price20: 115,
-    available: true,
-    featured: false,
-    highlightNote: '',
-    imageUrl: '',
-    sortOrder: 10,
   },
 ];
 
@@ -284,7 +205,7 @@ export const INITIAL_POSTS_SEED: PostItem[] = [
     tag: 'Novedad',
     summary:
       'Ya disponible en nuestra barra de Boulevard Morazán en vasos de 16 oz y 20 oz. Sin cafeína, bien fría y preparada al instante.',
-    imageUrl: '/assets/aistudio/image_e9bab20c.png',
+    imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     publishedDate: '02 Dic 2026',
     published: true,
   },
@@ -294,7 +215,7 @@ export const INITIAL_POSTS_SEED: PostItem[] = [
     tag: 'Evento',
     summary:
       'Armamos estaciones móviles de iced lattes, frappés y sodas italianas para reuniones de oficina, graduaciones y cumpleaños.',
-    imageUrl: '/assets/aistudio/image_f2695738.png',
+    imageUrl: '/assets/aistudio/frappe-cookies-mocha.webp',
     publishedDate: '28 Nov 2026',
     published: true,
   },
@@ -306,4 +227,28 @@ export function formatHNL(amount: number): string {
 
 export function getPriceForSize(item: MenuItem, size: DrinkSize): number {
   return size === '16 oz' ? item.price16 : item.price20;
+}
+
+const SEED_IMAGE_BY_ID: Record<string, string> = Object.fromEntries(
+  INITIAL_MENU_SEED.filter((item) => Boolean(item.imageUrl)).map((item) => [
+    item.id,
+    item.imageUrl,
+  ])
+);
+
+const CATEGORY_FALLBACK_IMAGE: Record<MenuCategory, string> = {
+  'Cafés Fríos': '/assets/aistudio/alaska-iced-latte.webp',
+  Frappés: '/assets/aistudio/frappe-cookies-mocha.webp',
+  'Sodas Italianas': '/assets/aistudio/soda-italiana-perlas.webp',
+};
+
+export function resolveOptimizedImage(src: string): string {
+  return OPTIMIZED_IMAGE_MAP[src] ?? src;
+}
+
+export function resolveDrinkImage(item: MenuItem): string {
+  if (item.imageUrl && item.imageUrl.trim().length > 0) {
+    return resolveOptimizedImage(item.imageUrl);
+  }
+  return SEED_IMAGE_BY_ID[item.id] ?? CATEGORY_FALLBACK_IMAGE[item.category];
 }
