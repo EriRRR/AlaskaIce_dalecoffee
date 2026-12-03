@@ -1,0 +1,6 @@
+{
+  "name": "Alaska Ice · Dale Coffee",
+  "description": "Cafetería de especialidad fría, frappés artesanales y sodas italianas con perlas explosivas. Más que café, es actitud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

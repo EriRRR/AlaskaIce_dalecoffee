@@ -1,0 +1,276 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function emailDocId(email) {
+      return email.lower().replace('@', '__at__').replace('[.]', '_');
+    }
+
+    function isOwner() {
+      return isVerifiedUser() && request.auth.token.email.lower() in [
+        'erickraulrodriguez1104@gmail.com',
+        'ivisdalesysolanomontalvan@gmail.com'
+      ];
+    }
+
+    function isStaff() {
+      return isOwner() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/staff/$(emailDocId(request.auth.token.email)))
+        && get(/databases/$(database)/documents/staff/$(emailDocId(request.auth.token.email))).data.active == true
+      );
+    }
+
+    function isValidImageRef(val) {
+      return val is string && val.size() <= 400000 && (
+        val == ''
+        || val.matches('^/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(png|jpg|jpeg|webp)$')
+        || val.matches('^https://[^\\s]+$')
+        || val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImage',
+          'specialtiesKicker', 'specialtiesTitle', 'specialtiesSubtitle',
+          'storyKicker', 'storyTitle', 'storyImage',
+          'pillar1Title', 'pillar1Body', 'pillar2Title', 'pillar2Body', 'pillar3Title', 'pillar3Body',
+          'visitKicker', 'visitTitle', 'visitSubtitle',
+          'address', 'addressReference', 'mapsUrl', 'hours', 'whatsapp', 'instagram',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImage',
+          'specialtiesKicker', 'specialtiesTitle', 'specialtiesSubtitle',
+          'storyKicker', 'storyTitle', 'storyImage',
+          'pillar1Title', 'pillar1Body', 'pillar2Title', 'pillar2Body', 'pillar3Title', 'pillar3Body',
+          'visitKicker', 'visitTitle', 'visitSubtitle',
+          'address', 'addressReference', 'mapsUrl', 'hours', 'whatsapp', 'instagram',
+          'updatedBy', 'updatedAt'
+        ])
+        && data.heroKicker is string && data.heroKicker.size() >= 2 && data.heroKicker.size() <= 80
+        && data.heroTitle is string && data.heroTitle.size() >= 4 && data.heroTitle.size() <= 120
+        && data.heroSubtitle is string && data.heroSubtitle.size() >= 4 && data.heroSubtitle.size() <= 320
+        && isValidImageRef(data.heroImage) && data.heroImage.size() > 0
+        && data.specialtiesKicker is string && data.specialtiesKicker.size() >= 2 && data.specialtiesKicker.size() <= 80
+        && data.specialtiesTitle is string && data.specialtiesTitle.size() >= 4 && data.specialtiesTitle.size() <= 120
+        && data.specialtiesSubtitle is string && data.specialtiesSubtitle.size() >= 4 && data.specialtiesSubtitle.size() <= 240
+        && data.storyKicker is string && data.storyKicker.size() >= 2 && data.storyKicker.size() <= 80
+        && data.storyTitle is string && data.storyTitle.size() >= 4 && data.storyTitle.size() <= 140
+        && isValidImageRef(data.storyImage) && data.storyImage.size() > 0
+        && data.pillar1Title is string && data.pillar1Title.size() >= 2 && data.pillar1Title.size() <= 100
+        && data.pillar1Body is string && data.pillar1Body.size() >= 4 && data.pillar1Body.size() <= 280
+        && data.pillar2Title is string && data.pillar2Title.size() >= 2 && data.pillar2Title.size() <= 100
+        && data.pillar2Body is string && data.pillar2Body.size() >= 4 && data.pillar2Body.size() <= 280
+        && data.pillar3Title is string && data.pillar3Title.size() >= 2 && data.pillar3Title.size() <= 100
+        && data.pillar3Body is string && data.pillar3Body.size() >= 4 && data.pillar3Body.size() <= 280
+        && data.visitKicker is string && data.visitKicker.size() >= 2 && data.visitKicker.size() <= 80
+        && data.visitTitle is string && data.visitTitle.size() >= 4 && data.visitTitle.size() <= 120
+        && data.visitSubtitle is string && data.visitSubtitle.size() >= 4 && data.visitSubtitle.size() <= 260
+        && data.address is string && data.address.size() >= 4 && data.address.size() <= 180
+        && data.addressReference is string && data.addressReference.size() <= 180
+        && data.mapsUrl is string && data.mapsUrl.size() >= 8 && data.mapsUrl.size() <= 400 && data.mapsUrl.matches('^https://[^\\s]+$')
+        && data.hours is string && data.hours.size() >= 4 && data.hours.size() <= 100
+        && data.whatsapp is string && data.whatsapp.size() >= 4 && data.whatsapp.size() <= 60
+        && data.instagram is string && data.instagram.size() >= 2 && data.instagram.size() <= 60
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'description', 'price16', 'price20',
+          'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'description', 'price16', 'price20',
+          'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.category is string && data.category in ['Cafés Fríos', 'Frappés', 'Sodas Italianas']
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 240
+        && data.price16 is number && data.price16 > 0 && data.price16 <= 2000
+        && data.price20 is number && data.price20 > 0 && data.price20 <= 2000
+        && data.available is bool
+        && data.featured is bool
+        && data.highlightNote is string && data.highlightNote.size() <= 60
+        && isValidImageRef(data.imageUrl)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostItem(data) {
+      return data.keys().hasAll([
+          'title', 'tag', 'summary', 'imageUrl', 'publishedDate', 'published',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'tag', 'summary', 'imageUrl', 'publishedDate', 'published',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.tag is string && data.tag in ['Novedad', 'Temporada', 'Evento', 'Promoción']
+        && data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 400
+        && isValidImageRef(data.imageUrl)
+        && data.publishedDate is string && data.publishedDate.size() >= 4 && data.publishedDate.size() <= 40
+        && data.published is bool
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['title', 'src', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly(['title', 'src', 'uploadedBy', 'createdAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.src is string && data.src.size() >= 5 && data.src.size() <= 360000
+        && isValidImageRef(data.src)
+        && data.uploadedBy is string && data.uploadedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.role is string && data.role == 'staff'
+        && data.active is bool
+        && data.addedBy is string && data.addedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Site Config (singleton main doc)
+    match /siteConfig/{configId} {
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create: if isStaff() && configId == 'main' && isValidSiteConfig(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isStaff() && configId == 'main' && isValidSiteConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Public Menu Catalog
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+
+      allow create: if isStaff()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'price16', 'price20',
+          'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
+          'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isStaff() && isValidId(itemId);
+    }
+
+    // Public Posts / News
+    match /posts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if true;
+
+      allow create: if isStaff()
+        && isValidId(postId)
+        && isValidPostItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(postId)
+        && isValidPostItem(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'tag', 'summary', 'imageUrl', 'publishedDate', 'published',
+          'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isStaff() && isValidId(postId);
+    }
+
+    // Media Assets Library
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if true;
+
+      allow create: if isStaff()
+        && isValidId(assetId)
+        && isValidMediaAsset(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isStaff() && isValidId(assetId);
+    }
+
+    // Staff Whitelist (Owner-managed, PII-isolated)
+    match /staff/{staffId} {
+      allow get: if isVerifiedUser() && isValidId(staffId) && (isOwner() || emailDocId(request.auth.token.email) == staffId);
+      allow list: if isOwner();
+
+      allow create: if isOwner()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && staffId == emailDocId(incoming().email)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner()
+        && isValidId(staffId)
+        && isValidStaffMember(incoming())
+        && incoming().email == existing().email
+        && incoming().addedBy == existing().addedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'active', 'updatedAt']);
+
+      allow delete: if isOwner() && isValidId(staffId);
+    }
+
+    // Connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

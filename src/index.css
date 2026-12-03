@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  /* Core Palette: 2 Main Poles (Mineral Ice + Roasted Espresso) + 1 Glacial Cobalt Accent */
+  --bg-canvas: #F7F6F2;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #EEEDE7;
+  --ink-primary: #151210;
+  --ink-secondary: #57534E;
+  --ink-muted: #78716C;
+  --border-hairline: #E2DFD7;
+  --accent-cobalt: #1447C6;
+  --accent-cobalt-hover: #0F379E;
+}
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-padding-top: 5.25rem;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  section[id] {
+    scroll-margin-top: 5.25rem;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
