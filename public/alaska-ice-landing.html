@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alaska Ice</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #08090b;
+        --ink: #f5f5f7;
+        --muted: rgba(245, 245, 247, 0.56);
+        --glass: rgba(255, 255, 255, 0.08);
+        --glass-border: rgba(255, 255, 255, 0.16);
+      }
+
+      html,
+      body {
+        height: 100%;
+        background-color: var(--bg);
+        color: var(--ink);
+        font-family: "Helvetica Neue", Arial, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      .stage {
+        position: relative;
+        min-height: 100dvh;
+        width: 100%;
+        padding: 20px clamp(20px, 4vw, 48px) 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        background-color: var(--bg);
+      }
+
+      /* Una sola luz de estudio desde arriba, neutra y sin degradados de color */
+      .studio-light {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse 48% 38% at 50% 6%,
+          rgba(255, 255, 255, 0.13) 0%,
+          rgba(255, 255, 255, 0.035) 48%,
+          rgba(8, 9, 11, 0) 78%
+        );
+      }
+
+      .corners-row {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .centerpiece {
+        position: relative;
+        z-index: 1;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 0;
+      }
+
+      /* Tipografía sans muy gruesa de lado a lado */
+      .brand-display {
+        width: 100%;
+        text-align: center;
+        font-size: clamp(3.3rem, 15.4vw, 15rem);
+        font-weight: 900;
+        line-height: 0.84;
+        letter-spacing: -0.055em;
+        text-transform: uppercase;
+        color: #ffffff;
+        white-space: nowrap;
+        user-select: none;
+      }
+
+      /* Foto recortada flotando encima del título */
+      .product-wrap {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+
+      .product-cup {
+        width: clamp(205px, 30vw, 355px);
+        height: auto;
+        aspect-ratio: 1 / 1;
+        object-fit: contain;
+        filter: drop-shadow(0 28px 34px rgba(0, 0, 0, 0.86));
+        animation: floatCup 5s ease-in-out infinite;
+        will-change: transform;
+      }
+
+      .product-shadow {
+        width: clamp(135px, 20vw, 225px);
+        height: 18px;
+        margin-top: -6px;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(0, 0, 0, 0.88) 0%,
+          rgba(0, 0, 0, 0.36) 46%,
+          rgba(0, 0, 0, 0) 74%
+        );
+        animation: shadowBreath 5s ease-in-out infinite;
+        will-change: transform, opacity;
+      }
+
+      .bottom-stack {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      /* Única barra de vidrio esmerilado abajo con un solo botón */
+      .glass-bar-wrap {
+        display: flex;
+        justify-content: center;
+      }
+
+      .glass-bar {
+        width: 100%;
+        max-width: 420px;
+        padding: 10px 10px 10px 18px;
+        border-radius: 16px;
+        background: var(--glass);
+        border: 1px solid var(--glass-border);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .glass-meta {
+        min-width: 0;
+      }
+
+      .glass-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .glass-price {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+
+      .buy-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 10px 18px;
+        border-radius: 11px;
+        background: #ffffff;
+        color: #08090b;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 150ms ease;
+      }
+
+      .buy-btn:hover,
+      .buy-btn:focus-visible {
+        background: #e4e4e7;
+        outline: none;
+      }
+
+      @keyframes floatCup {
+        0%,
+        100% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-14px);
+        }
+      }
+
+      @keyframes shadowBreath {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.72;
+        }
+        50% {
+          transform: scale(0.88);
+          opacity: 0.44;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .corners-row {
+          font-size: 10px;
+          letter-spacing: 0.1em;
+        }
+        .brand-display {
+          font-size: 15vw;
+        }
+        .glass-bar {
+          padding: 8px 8px 8px 14px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .product-cup,
+        .product-shadow {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage">
+      <div class="studio-light" aria-hidden="true"></div>
+
+      <div class="corners-row">
+        <span>Tegucigalpa, HN</span>
+        <span>09:00 — 21:00</span>
+      </div>
+
+      <section class="centerpiece" aria-label="Alaska Ice">
+        <h1 class="brand-display">ALASKA ICE</h1>
+        <div class="product-wrap">
+          <img
+            class="product-cup"
+            src="/assets/aistudio/alaska-iced-latte-cutout.webp"
+            alt="Alaska Iced Latte"
+          />
+          <div class="product-shadow" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <div class="bottom-stack">
+        <div class="corners-row">
+          <span>16 oz / 20 oz</span>
+          <span>Desde L 85</span>
+        </div>
+
+        <div class="glass-bar-wrap">
+          <div class="glass-bar">
+            <div class="glass-meta">
+              <p class="glass-name">Alaska Iced Latte</p>
+              <p class="glass-price">L 85 / L 105</p>
+            </div>
+            <a
+              class="buy-btn"
+              href="https://wa.me/50498004520?text=Hola%20Alaska%20Ice%2C%20quiero%20pedir%20un%20Alaska%20Iced%20Latte."
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Pedir por WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

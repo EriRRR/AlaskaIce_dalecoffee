@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  DEFAULT_SIZE_SUGGESTIONS,
+  DrinkSizeOption,
   INITIAL_MENU_SEED,
   MENU_CATEGORIES,
   MediaAsset,
@@ -30,6 +32,7 @@ import {
   SiteConfig,
   StaffMember,
   formatHNL,
+  getDrinkSizes,
   resolveDrinkImage,
 } from '../data/menu';
 import { auth, googleProvider } from '../lib/firebase';
@@ -82,8 +85,10 @@ const EMPTY_MENU_FORM: MenuItemInput = {
   name: '',
   category: 'Cafés Fríos',
   description: '',
-  price16: 85,
-  price20: 105,
+  sizes: [
+    { label: '16 oz', price: 85 },
+    { label: '20 oz', price: 105 },
+  ],
   available: true,
   featured: false,
   highlightNote: '',
@@ -232,7 +237,11 @@ export function SellerMenuPanel({
 
   const openCreateMenu = () => {
     setEditingMenuId(null);
-    setMenuForm({ ...EMPTY_MENU_FORM, sortOrder: items.length + 1 });
+    setMenuForm({
+      ...EMPTY_MENU_FORM,
+      sizes: EMPTY_MENU_FORM.sizes.map((s) => ({ ...s })),
+      sortOrder: items.length + 1,
+    });
     setPanelError('');
     setShowMenuForm(true);
   };
@@ -243,8 +252,7 @@ export function SellerMenuPanel({
       name: item.name,
       category: item.category,
       description: item.description,
-      price16: item.price16,
-      price20: item.price20,
+      sizes: getDrinkSizes(item).map((s) => ({ ...s })),
       available: item.available,
       featured: item.featured,
       highlightNote: item.highlightNote,
@@ -253,6 +261,41 @@ export function SellerMenuPanel({
     });
     setPanelError('');
     setShowMenuForm(true);
+  };
+
+  const handleAddDrinkSize = (presetLabel?: string) => {
+    if (menuForm.sizes.length >= 6) return;
+    const lastPrice = menuForm.sizes[menuForm.sizes.length - 1]?.price ?? 85;
+    setMenuForm({
+      ...menuForm,
+      sizes: [
+        ...menuForm.sizes,
+        {
+          label: presetLabel ?? '',
+          price: Math.min(2000, lastPrice + 15),
+        },
+      ],
+    });
+  };
+
+  const handleUpdateDrinkSize = (
+    index: number,
+    patch: Partial<DrinkSizeOption>
+  ) => {
+    setMenuForm({
+      ...menuForm,
+      sizes: menuForm.sizes.map((row, idx) =>
+        idx === index ? { ...row, ...patch } : row
+      ),
+    });
+  };
+
+  const handleRemoveDrinkSize = (index: number) => {
+    if (menuForm.sizes.length <= 1) return;
+    setMenuForm({
+      ...menuForm,
+      sizes: menuForm.sizes.filter((_, idx) => idx !== index),
+    });
   };
 
   const handleSubmitMenu = async (e: FormEvent) => {
@@ -289,8 +332,7 @@ export function SellerMenuPanel({
           name: item.name,
           category: item.category,
           description: item.description,
-          price16: item.price16,
-          price20: item.price20,
+          sizes: getDrinkSizes(item),
           available: !item.available,
           featured: item.featured,
           highlightNote: item.highlightNote,
@@ -493,7 +535,7 @@ export function SellerMenuPanel({
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-2xl bg-[var(--surface-card)] h-full flex flex-col border-l border-[var(--border-hairline)] shadow-2xl">
+      <div className="relative z-10 w-full max-w-2xl [--bg-canvas:#FFFFFF] [--surface-card:#FFFFFF] [--surface-subtle:#F4F5F7] [--ink-primary:#0D0E12] [--ink-secondary:#4B5563] [--ink-muted:#71717A] [--border-hairline:#E4E4E7] [--accent-cobalt:#1447C6] [--accent-cobalt-hover:#0F379E] bg-[var(--surface-card)] text-[var(--ink-primary)] h-full flex flex-col border-l border-[var(--border-hairline)] shadow-2xl">
         {/* Header: hide CMS details unless authorized */}
         <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4 bg-[var(--bg-canvas)]">
           <div>
@@ -605,8 +647,8 @@ export function SellerMenuPanel({
                 {(
                   [
                     { id: 'menu', label: 'Menú' },
+                    { id: 'web', label: 'Ubicación y Web' },
                     { id: 'posts', label: 'Posts' },
-                    { id: 'web', label: 'Toda la Web' },
                     { id: 'media', label: 'Imágenes' },
                     { id: 'staff', label: 'Equipo' },
                   ] as Array<{ id: AdminTab; label: string }>
@@ -752,59 +794,117 @@ export function SellerMenuPanel({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
-                        <div>
-                          <label className="block text-xs font-semibold mb-1">
-                            16 oz (L)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={2000}
-                            value={menuForm.price16}
-                            onChange={(e) =>
-                              setMenuForm({
-                                ...menuForm,
-                                price16: Number(e.target.value),
-                              })
-                            }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
-                          />
+                      <div className="space-y-3 p-3.5 bg-white border border-[var(--border-hairline)] rounded-xl">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                              Tamaños y precios de esta bebida
+                            </p>
+                            <p className="text-[11px] text-[var(--ink-muted)]">
+                              Deja solo los tamaños disponibles para esta bebida (mín. 1, máx. 6).
+                            </p>
+                          </div>
+                          {menuForm.sizes.length < 6 && (
+                            <button
+                              type="button"
+                              onClick={() => handleAddDrinkSize('')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] text-[var(--ink-primary)] rounded-lg cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Agregar tamaño</span>
+                            </button>
+                          )}
                         </div>
-                        <div>
-                          <label className="block text-xs font-semibold mb-1">
-                            20 oz (L)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={2000}
-                            value={menuForm.price20}
-                            onChange={(e) =>
-                              setMenuForm({
-                                ...menuForm,
-                                price20: Number(e.target.value),
-                              })
-                            }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
-                          />
+
+                        <div className="space-y-2">
+                          {menuForm.sizes.map((sizeRow, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center gap-2"
+                            >
+                              <input
+                                type="text"
+                                maxLength={30}
+                                value={sizeRow.label}
+                                onChange={(e) =>
+                                  handleUpdateDrinkSize(idx, { label: e.target.value })
+                                }
+                                placeholder="Ej. 12 oz, 16 oz, 24 oz"
+                                className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg"
+                              />
+                              <div className="relative w-28 shrink-0">
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--ink-muted)]">
+                                  L
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={2000}
+                                  value={sizeRow.price}
+                                  onChange={(e) =>
+                                    handleUpdateDrinkSize(idx, {
+                                      price: Number(e.target.value),
+                                    })
+                                  }
+                                  aria-label="Precio en lempiras"
+                                  className="w-full pl-6 pr-2.5 py-2 text-xs sm:text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg tabular-nums"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                disabled={menuForm.sizes.length <= 1}
+                                onClick={() => handleRemoveDrinkSize(idx)}
+                                title={
+                                  menuForm.sizes.length <= 1
+                                    ? 'Debe quedar al menos un tamaño'
+                                    : 'Quitar tamaño'
+                                }
+                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-rose-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
                         </div>
-                        <div>
-                          <label className="block text-xs font-semibold mb-1">Orden</label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={999}
-                            value={menuForm.sortOrder}
-                            onChange={(e) =>
-                              setMenuForm({
-                                ...menuForm,
-                                sortOrder: Number(e.target.value),
-                              })
-                            }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
-                          />
-                        </div>
+
+                        {menuForm.sizes.length < 6 && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            {DEFAULT_SIZE_SUGGESTIONS.filter(
+                              (s) =>
+                                !menuForm.sizes.some(
+                                  (row) => row.label.trim().toLowerCase() === s.toLowerCase()
+                                )
+                            ).map((suggestion) => (
+                              <button
+                                key={suggestion}
+                                type="button"
+                                onClick={() => handleAddDrinkSize(suggestion)}
+                                className="px-2.5 py-1 text-[11px] font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] text-[var(--ink-secondary)] rounded-md cursor-pointer"
+                              >
+                                + {suggestion}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Orden en catálogo
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={999}
+                          value={menuForm.sortOrder}
+                          onChange={(e) =>
+                            setMenuForm({
+                              ...menuForm,
+                              sortOrder: Number(e.target.value),
+                            })
+                          }
+                          className="w-28 px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
+                        />
                       </div>
 
                       <div>
@@ -899,10 +999,12 @@ export function SellerMenuPanel({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs text-[var(--ink-muted)] tabular-nums">
-                            {item.category} · {formatHNL(item.price16)} /{' '}
-                            {formatHNL(item.price20)}
-                            {!item.available && ' · Oculto'}
+                          <p className="text-xs text-[var(--ink-muted)] tabular-nums truncate">
+                            {item.category} /{' '}
+                            {getDrinkSizes(item)
+                              .map((s) => `${s.label} ${formatHNL(s.price)}`)
+                              .join(', ')}
+                            {!item.available && ' (Oculto)'}
                           </p>
                           <p className="font-display text-base font-bold truncate">
                             {item.name}
@@ -1123,8 +1225,8 @@ export function SellerMenuPanel({
                       >
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-[var(--ink-muted)]">
-                            {post.tag} · {post.publishedDate}
-                            {!post.published && ' · Borrador'}
+                            {post.tag} / {post.publishedDate}
+                            {!post.published && ' (Borrador)'}
                           </p>
                           <p className="font-display text-base font-bold truncate">
                             {post.title}
@@ -1173,28 +1275,150 @@ export function SellerMenuPanel({
                 </div>
               )}
 
-              {/* ==================== TAB: TODA LA WEB ==================== */}
+              {/* ==================== TAB: UBICACIÓN, HORARIOS Y WEB ==================== */}
               {activeTab === 'web' && (
                 <form onSubmit={handleSaveWeb} className="space-y-6">
-                  {/* Hero Block */}
-                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3">
+                  {/* Location, Hours & Contacts Block (First for quick editing) */}
+                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3.5">
                     <h3 className="font-display text-base font-bold">
-                      1. Portada principal (Hero)
+                      Ubicación, horarios y contactos
                     </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Ciudad / Etiqueta corta (portada)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={webForm.locationLabel}
+                          onChange={(e) =>
+                            setWebForm({ ...webForm, locationLabel: e.target.value })
+                          }
+                          placeholder="Ej. Tegucigalpa, HN"
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Horario de atención
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={100}
+                          value={webForm.hours}
+                          onChange={(e) =>
+                            setWebForm({ ...webForm, hours: e.target.value })
+                          }
+                          placeholder="Ej. 09:00 — 21:00"
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="flex items-center justify-between gap-3 p-3 bg-white border border-[var(--border-hairline)] rounded-xl cursor-pointer">
+                      <div>
+                        <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+                          Mostrar horario al público
+                        </span>
+                        <span className="block text-[11px] text-[var(--ink-muted)]">
+                          Desactívalo si prefieres ocultar el horario en la portada y en el menú.
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={webForm.showHours}
+                        onChange={(e) =>
+                          setWebForm({ ...webForm, showHours: e.target.checked })
+                        }
+                        className="w-4 h-4 accent-[var(--accent-cobalt)] shrink-0"
+                      />
+                    </label>
+
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Subtítulo superior
+                        Dirección exacta
                       </label>
                       <input
                         type="text"
-                        maxLength={80}
-                        value={webForm.heroKicker}
+                        maxLength={180}
+                        value={webForm.address}
                         onChange={(e) =>
-                          setWebForm({ ...webForm, heroKicker: e.target.value })
+                          setWebForm({ ...webForm, address: e.target.value })
                         }
                         className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Referencia de ubicación
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={180}
+                        value={webForm.addressReference}
+                        onChange={(e) =>
+                          setWebForm({ ...webForm, addressReference: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
+                        Enlace Google Maps (https://)
+                      </label>
+                      <input
+                        type="url"
+                        maxLength={400}
+                        value={webForm.mapsUrl}
+                        onChange={(e) =>
+                          setWebForm({ ...webForm, mapsUrl: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          WhatsApp
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={webForm.whatsapp}
+                          onChange={(e) =>
+                            setWebForm({ ...webForm, whatsapp: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Instagram
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={webForm.instagram}
+                          onChange={(e) =>
+                            setWebForm({ ...webForm, instagram: e.target.value })
+                          }
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Hero Block */}
+                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3">
+                    <h3 className="font-display text-base font-bold">
+                      Portada principal
+                    </h3>
                     <div>
                       <label className="block text-xs font-semibold mb-1">
                         Titular principal
@@ -1236,193 +1460,12 @@ export function SellerMenuPanel({
                     />
                   </div>
 
-                  {/* Story Block */}
-                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3">
-                    <h3 className="font-display text-base font-bold">
-                      2. Nuestro emprendimiento
-                    </h3>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Título de historia
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={140}
-                        value={webForm.storyTitle}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, storyTitle: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                    </div>
-                    <ImagePickerField
-                      label="Foto del local / letrero"
-                      value={webForm.storyImage}
-                      onChange={(nextUrl) =>
-                        setWebForm({ ...webForm, storyImage: nextUrl })
-                      }
-                      mediaAssets={mediaAssets}
-                      uid={user.uid}
-                      allowEmpty={false}
-                      profile="banner"
-                    />
-                    <div className="grid grid-cols-1 gap-2.5 pt-2">
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={webForm.pillar1Title}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar1Title: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                      <textarea
-                        rows={2}
-                        maxLength={280}
-                        value={webForm.pillar1Body}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar1Body: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
-                      />
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={webForm.pillar2Title}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar2Title: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                      <textarea
-                        rows={2}
-                        maxLength={280}
-                        value={webForm.pillar2Body}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar2Body: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
-                      />
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={webForm.pillar3Title}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar3Title: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                      <textarea
-                        rows={2}
-                        maxLength={280}
-                        value={webForm.pillar3Body}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, pillar3Body: e.target.value })
-                        }
-                        className="w-full px-3 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Location & Contact Block */}
-                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3">
-                    <h3 className="font-display text-base font-bold">
-                      3. Dirección, horarios y contacto
-                    </h3>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Dirección exacta
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={180}
-                        value={webForm.address}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, address: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Referencia
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={180}
-                        value={webForm.addressReference}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, addressReference: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold mb-1">
-                        Enlace Google Maps (https://)
-                      </label>
-                      <input
-                        type="url"
-                        maxLength={400}
-                        value={webForm.mapsUrl}
-                        onChange={(e) =>
-                          setWebForm({ ...webForm, mapsUrl: e.target.value })
-                        }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Horario
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={100}
-                          value={webForm.hours}
-                          onChange={(e) =>
-                            setWebForm({ ...webForm, hours: e.target.value })
-                          }
-                          className="w-full px-3 py-2 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          WhatsApp
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={60}
-                          value={webForm.whatsapp}
-                          onChange={(e) =>
-                            setWebForm({ ...webForm, whatsapp: e.target.value })
-                          }
-                          className="w-full px-3 py-2 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold mb-1">
-                          Instagram
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={60}
-                          value={webForm.instagram}
-                          onChange={(e) =>
-                            setWebForm({ ...webForm, instagram: e.target.value })
-                          }
-                          className="w-full px-3 py-2 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
                   <button
                     type="submit"
                     disabled={saving}
                     className="w-full py-3 bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg cursor-pointer disabled:opacity-50"
                   >
-                    {saving ? 'Guardando cambios...' : 'Guardar cambios de toda la web'}
+                    {saving ? 'Guardando cambios...' : 'Guardar ubicación, horarios y web'}
                   </button>
                 </form>
               )}
@@ -1593,7 +1636,7 @@ export function SellerMenuPanel({
                                   {member.name}
                                 </p>
                                 <p className="text-xs text-[var(--ink-muted)] truncate">
-                                  {member.email} ·{' '}
+                                  {member.email} /{' '}
                                   {member.active ? 'Activo' : 'Suspendido'}
                                 </p>
                               </div>

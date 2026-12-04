@@ -1,5 +1,5 @@
 import { ChangeEvent, useRef, useState } from 'react';
-import { Sparkles, Upload } from 'lucide-react';
+import { Check, Upload } from 'lucide-react';
 import { MediaAsset, PRESET_GALLERY } from '../data/menu';
 import {
   ImageOptimizationProfile,
@@ -191,7 +191,7 @@ export function ImagePickerField({
 
       {optimizationNote && (
         <p className="flex items-center gap-1.5 text-xs text-emerald-800 font-medium">
-          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{optimizationNote}</span>
         </p>
       )}

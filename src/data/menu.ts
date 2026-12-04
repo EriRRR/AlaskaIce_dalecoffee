@@ -1,6 +1,11 @@
 export type MenuCategory = 'Cafés Fríos' | 'Frappés' | 'Sodas Italianas';
-export type DrinkSize = '16 oz' | '20 oz';
+export type DrinkSize = string;
 export type PostTag = 'Novedad' | 'Temporada' | 'Evento' | 'Promoción';
+
+export interface DrinkSizeOption {
+  label: string;
+  price: number;
+}
 
 export interface MenuItem {
   id: string;
@@ -9,6 +14,7 @@ export interface MenuItem {
   description: string;
   price16: number;
   price20: number;
+  sizes: DrinkSizeOption[];
   available: boolean;
   featured: boolean;
   highlightNote: string;
@@ -36,10 +42,12 @@ export interface SiteConfig {
   visitKicker: string;
   visitTitle: string;
   visitSubtitle: string;
+  locationLabel: string;
   address: string;
   addressReference: string;
   mapsUrl: string;
   hours: string;
+  showHours: boolean;
   whatsapp: string;
   instagram: string;
 }
@@ -72,6 +80,14 @@ export const MENU_CATEGORIES: MenuCategory[] = [
   'Cafés Fríos',
   'Frappés',
   'Sodas Italianas',
+];
+
+export const DEFAULT_SIZE_SUGGESTIONS: string[] = [
+  '12 oz',
+  '16 oz',
+  '20 oz',
+  '24 oz',
+  'Único',
 ];
 
 export const POST_TAGS: PostTag[] = ['Novedad', 'Temporada', 'Evento', 'Promoción'];
@@ -119,15 +135,15 @@ export const PRESET_GALLERY: Array<{ id: string; title: string; src: string }> =
 ];
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  heroKicker: 'Alaska Ice · Dale Coffee',
-  heroTitle: 'Más que café, es actitud bajo cero.',
+  heroKicker: 'Alaska Ice / Dale Coffee',
+  heroTitle: 'Alaska Ice',
   heroSubtitle:
-    'Cafés fríos con carácter, frappés cremosos de galleta y sodas italianas con perlas explosivas. Un emprendimiento hecho para refrescar tu día en nuestra barra.',
-  heroImage: '/assets/aistudio/alaska-iced-latte.webp',
+    'Cafés fríos con carácter, frappés cremosos de galleta y sodas italianas con perlas explosivas.',
+  heroImage: '/assets/aistudio/alaska-iced-latte-cutout.webp',
   specialtiesKicker: 'Lo más pedido en barra',
   specialtiesTitle: 'Tres bebidas que definen nuestra barra fría',
   specialtiesSubtitle:
-    'Cambia entre 16 oz y 20 oz para ver el precio exacto en lempiras antes de visitarnos.',
+    'Elige el tamaño disponible para ver el precio exacto en lempiras antes de visitarnos.',
   storyKicker: 'Nuestro emprendimiento',
   storyTitle: 'Nacimos combinando café hondureño con el frío que despierta',
   storyImage: '/assets/aistudio/alaska-ice-letrero.webp',
@@ -139,16 +155,18 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     'Nuestras sodas italianas llevan concentrados frutales con perlas que estallan en boca, y cada frappé se bate con galleta troceada y crema fresca.',
   pillar3Title: 'Un espacio cercano, sin poses',
   pillar3Body:
-    'Alaska Ice · Dale Coffee nació para compartir buenas bebidas frías a precio justo, con un ambiente directo donde siempre eres bienvenido.',
+    'Alaska Ice Dale Coffee nació para compartir buenas bebidas frías a precio justo, con un ambiente directo donde siempre eres bienvenido.',
   visitKicker: 'Visítanos',
   visitTitle: 'Pasa por tu vaso o cotiza tu evento',
   visitSubtitle:
     'Te esperamos todos los días en nuestra barra. También llevamos Alaska Ice a celebraciones, cumpleaños y reuniones de oficina.',
+  locationLabel: 'Tegucigalpa, HN',
   address: 'Boulevard Morazán, Plaza Glacial, Local 4, Tegucigalpa, Honduras',
   addressReference: 'Referencia: Frente a la rotonda principal, con área de estacionamiento.',
   mapsUrl:
     'https://www.google.com/maps/search/?api=1&query=Boulevard+Morazan+Tegucigalpa+Honduras',
-  hours: 'Lunes a domingo · 09:00 a 21:00 hrs',
+  hours: '09:00 — 21:00',
+  showHours: true,
   whatsapp: '+504 9800-4520',
   instagram: '@alaskaice.hn',
 };
@@ -162,6 +180,10 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       'Doble carga de espresso arábica sobre hielo cristalino, leche cremosa y un toque sutil de caramelo tostado.',
     price16: 85,
     price20: 105,
+    sizes: [
+      { label: '16 oz', price: 85 },
+      { label: '20 oz', price: 105 },
+    ],
     available: true,
     featured: true,
     highlightNote: 'Favorito de la barra',
@@ -176,6 +198,10 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       'Base helada de espresso y cacao oscuro, jarabe de chocolate en vaso, crema batida y trozos crujientes de galleta.',
     price16: 110,
     price20: 130,
+    sizes: [
+      { label: '16 oz', price: 110 },
+      { label: '20 oz', price: 130 },
+    ],
     available: true,
     featured: true,
     highlightNote: 'Textura cremosa',
@@ -190,9 +216,13 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       'Agua mineral gasificada con concentrado natural de fresa silvestre y doble porción de perlas explosivas de fresa y mango.',
     price16: 95,
     price20: 115,
+    sizes: [
+      { label: '16 oz', price: 95 },
+      { label: '20 oz', price: 115 },
+    ],
     available: true,
     featured: true,
-    highlightNote: 'Sin cafeína · Refrescante',
+    highlightNote: 'Sin cafeína / Refrescante',
     imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     sortOrder: 3,
   },
@@ -204,7 +234,7 @@ export const INITIAL_POSTS_SEED: PostItem[] = [
     title: 'Nueva combinación: Fresa Silvestre con doble perla explosiva',
     tag: 'Novedad',
     summary:
-      'Ya disponible en nuestra barra de Boulevard Morazán en vasos de 16 oz y 20 oz. Sin cafeína, bien fría y preparada al instante.',
+      'Ya disponible en nuestra barra de Boulevard Morazán. Sin cafeína, bien fría y preparada al instante.',
     imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     publishedDate: '02 Dic 2026',
     published: true,
@@ -225,8 +255,59 @@ export function formatHNL(amount: number): string {
   return `L ${amount.toFixed(0)}`;
 }
 
-export function getPriceForSize(item: MenuItem, size: DrinkSize): number {
-  return size === '16 oz' ? item.price16 : item.price20;
+export function getDrinkSizes(item: MenuItem): DrinkSizeOption[] {
+  if (Array.isArray(item.sizes) && item.sizes.length > 0) {
+    return item.sizes;
+  }
+  const fallback: DrinkSizeOption[] = [];
+  if (item.price16 > 0) {
+    fallback.push({ label: '16 oz', price: item.price16 });
+  }
+  if (item.price20 > 0 && item.price20 !== item.price16) {
+    fallback.push({ label: '20 oz', price: item.price20 });
+  } else if (fallback.length === 0) {
+    fallback.push({ label: '16 oz', price: 85 });
+  }
+  return fallback;
+}
+
+export function getPriceForSize(item: MenuItem, size: string): number {
+  const sizes = getDrinkSizes(item);
+  const found = sizes.find(
+    (entry) => entry.label.trim().toLowerCase() === size.trim().toLowerCase()
+  );
+  return found ? found.price : sizes[0].price;
+}
+
+export function hasSizeOption(item: MenuItem, size: string): boolean {
+  const sizes = getDrinkSizes(item);
+  return sizes.some(
+    (entry) => entry.label.trim().toLowerCase() === size.trim().toLowerCase()
+  );
+}
+
+export function getMinDrinkPrice(item: MenuItem): number {
+  const sizes = getDrinkSizes(item);
+  return sizes.reduce(
+    (min, entry) => Math.min(min, entry.price),
+    Number.POSITIVE_INFINITY
+  );
+}
+
+export function getAllUniqueSizes(items: MenuItem[]): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const item of items) {
+    for (const entry of getDrinkSizes(item)) {
+      const normalized = entry.label.trim();
+      const key = normalized.toLowerCase();
+      if (normalized && !seen.has(key)) {
+        seen.add(key);
+        ordered.push(normalized);
+      }
+    }
+  }
+  return ordered;
 }
 
 const SEED_IMAGE_BY_ID: Record<string, string> = Object.fromEntries(

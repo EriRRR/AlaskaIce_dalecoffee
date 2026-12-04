@@ -72,7 +72,7 @@ service cloud.firestore {
           'storyKicker', 'storyTitle', 'storyImage',
           'pillar1Title', 'pillar1Body', 'pillar2Title', 'pillar2Body', 'pillar3Title', 'pillar3Body',
           'visitKicker', 'visitTitle', 'visitSubtitle',
-          'address', 'addressReference', 'mapsUrl', 'hours', 'whatsapp', 'instagram',
+          'address', 'addressReference', 'mapsUrl', 'hours', 'showHours', 'locationLabel', 'whatsapp', 'instagram',
           'updatedBy', 'updatedAt'
         ])
         && data.heroKicker is string && data.heroKicker.size() >= 2 && data.heroKicker.size() <= 80
@@ -98,6 +98,8 @@ service cloud.firestore {
         && data.addressReference is string && data.addressReference.size() <= 180
         && data.mapsUrl is string && data.mapsUrl.size() >= 8 && data.mapsUrl.size() <= 400 && data.mapsUrl.matches('^https://[^\\s]+$')
         && data.hours is string && data.hours.size() >= 4 && data.hours.size() <= 100
+        && (!('showHours' in data) || data.showHours is bool)
+        && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 2 && data.locationLabel.size() <= 60))
         && data.whatsapp is string && data.whatsapp.size() >= 4 && data.whatsapp.size() <= 60
         && data.instagram is string && data.instagram.size() >= 2 && data.instagram.size() <= 60
         && data.updatedBy is string && data.updatedBy == request.auth.uid
@@ -111,7 +113,7 @@ service cloud.firestore {
           'updatedBy', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'name', 'category', 'description', 'price16', 'price20',
+          'name', 'category', 'description', 'price16', 'price20', 'sizes',
           'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
           'updatedBy', 'createdAt', 'updatedAt'
         ])
@@ -120,6 +122,20 @@ service cloud.firestore {
         && data.description is string && data.description.size() >= 4 && data.description.size() <= 240
         && data.price16 is number && data.price16 > 0 && data.price16 <= 2000
         && data.price20 is number && data.price20 > 0 && data.price20 <= 2000
+        && (!('sizes' in data) || (
+          data.sizes is list
+          && data.sizes.size() >= 1
+          && data.sizes.size() <= 6
+          && data.sizes[0] is map
+          && data.sizes[0].keys().hasAll(['label', 'price'])
+          && data.sizes[0].keys().hasOnly(['label', 'price'])
+          && data.sizes[0].label is string
+          && data.sizes[0].label.size() >= 1
+          && data.sizes[0].label.size() <= 30
+          && data.sizes[0].price is number
+          && data.sizes[0].price > 0
+          && data.sizes[0].price <= 2000
+        ))
         && data.available is bool
         && data.featured is bool
         && data.highlightNote is string && data.highlightNote.size() <= 60
@@ -198,7 +214,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'category', 'description', 'price16', 'price20',
+          'name', 'category', 'description', 'price16', 'price20', 'sizes',
           'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
           'updatedBy', 'updatedAt'
         ]);

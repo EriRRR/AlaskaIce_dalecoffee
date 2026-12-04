@@ -14,7 +14,7 @@ export function ResilientImage({
   src,
   alt,
   className = '',
-  fallbackLabel = 'Alaska Ice · Dale Coffee',
+  fallbackLabel = 'Alaska Ice Dale Coffee',
   priority = false,
 }: ResilientImageProps) {
   const [hasError, setHasError] = useState(false);

@@ -1,19 +1,9 @@
-import { FormEvent, MouseEvent, Suspense, lazy, useEffect, useState } from 'react';
+import { FormEvent, Suspense, lazy, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
-import { motion, MotionConfig } from 'motion/react';
-import {
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Clock,
-  Copy,
-  ExternalLink,
-  MapPin,
-  MessageCircle,
-  Phone,
-} from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import {
   DEFAULT_SITE_CONFIG,
+  DrinkSizeOption,
   INITIAL_MENU_SEED,
   INITIAL_POSTS_SEED,
   MediaAsset,
@@ -21,16 +11,16 @@ import {
   PostItem,
   SiteConfig,
   formatHNL,
+  getAllUniqueSizes,
+  getDrinkSizes,
+  getMinDrinkPrice,
+  getPriceForSize,
+  hasSizeOption,
+  resolveDrinkImage,
 } from './data/menu';
 import { auth } from './lib/firebase';
-import { scrollToSection } from './lib/scroll';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FadeInUp } from './components/FadeInUp';
-import { MenuCatalog } from './components/MenuCatalog';
-import { Navbar } from './components/Navbar';
-import { PostsSection } from './components/PostsSection';
 import { ResilientImage } from './components/ResilientImage';
-import { SpecialtyShowcase } from './components/SpecialtyShowcase';
 import {
   StaffStatus,
   subscribeToMedia,
@@ -59,11 +49,21 @@ function buildInstagramUrl(handleRaw: string): string {
   return `https://www.instagram.com/${cleaned || 'alaskaice.hn'}/`;
 }
 
-function LandingPage() {
+function resolveHeroCutoutSrc(heroImage: string): string {
+  if (
+    !heroImage ||
+    heroImage === '/assets/aistudio/alaska-iced-latte.webp' ||
+    heroImage === '/assets/aistudio/image_c4be6e7e.png'
+  ) {
+    return '/assets/aistudio/alaska-iced-latte-cutout.webp';
+  }
+  return heroImage;
+}
+
+function StudioLanding() {
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [cloudItems, setCloudItems] = useState<MenuItem[]>([]);
   const [hasCloudMenu, setHasCloudMenu] = useState(false);
-  const [menuLoading, setMenuLoading] = useState(true);
 
   const [cloudPosts, setCloudPosts] = useState<PostItem[]>([]);
   const [hasCloudPosts, setHasCloudPosts] = useState(false);
@@ -73,15 +73,15 @@ function LandingPage() {
   const [authReady, setAuthReady] = useState(false);
   const [role, setRole] = useState<StaffStatus>({ isOwner: false, isStaff: false });
 
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sizeFilter, setSizeFilter] = useState<string>('Todos');
+  const [selectedSizeByDrink, setSelectedSizeByDrink] = useState<Record<string, string>>({});
+  const [previewItem, setPreviewItem] = useState<MenuItem | null>(null);
   const [sellerPanelOpen, setSellerPanelOpen] = useState(false);
   const [sellerPanelLoaded, setSellerPanelLoaded] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
 
   const [contactName, setContactName] = useState('');
-  const [contactInfo, setContactInfo] = useState('');
-  const [inquiryType, setInquiryType] = useState<
-    'Barra para eventos' | 'Información del menú' | 'Consulta general'
-  >('Barra para eventos');
   const [contactMessage, setContactMessage] = useState('');
   const [contactError, setContactError] = useState('');
   const [contactSent, setContactSent] = useState(false);
@@ -96,12 +96,8 @@ function LandingPage() {
       (items, fromCloud) => {
         setCloudItems(items);
         setHasCloudMenu(fromCloud);
-        setMenuLoading(false);
       },
-      (err) => {
-        console.error(err);
-        setMenuLoading(false);
-      }
+      (err) => console.error(err)
     );
     const unsubPosts = subscribeToPosts(
       (posts, fromCloud) => {
@@ -137,49 +133,46 @@ function LandingPage() {
     return () => unsubscribe();
   }, []);
 
-  const handleSmoothAnchor = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
-    e.preventDefault();
-    scrollToSection(href);
-  };
+  useEffect(() => {
+    if (!drawerOpen && !previewItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (previewItem) {
+          setPreviewItem(null);
+        } else {
+          setDrawerOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen, previewItem]);
 
   const activeMenuItems = hasCloudMenu ? cloudItems : INITIAL_MENU_SEED;
   const activePosts = hasCloudPosts ? cloudPosts : INITIAL_POSTS_SEED;
+  const availableItems = activeMenuItems.filter((item) => item.available);
+  const publishedPosts = activePosts.filter((post) => post.published);
 
-  const availableCount = activeMenuItems.filter((item) => item.available).length;
-  const minPrice = activeMenuItems
-    .filter((item) => item.available)
-    .reduce((min, item) => Math.min(min, item.price16), Number.POSITIVE_INFINITY);
+  const allSizes = getAllUniqueSizes(availableItems);
+  const effectiveSizeFilter =
+    sizeFilter === 'Todos' ||
+    allSizes.some((s) => s.toLowerCase() === sizeFilter.toLowerCase())
+      ? sizeFilter
+      : 'Todos';
 
-  const heroMetrics = [
-    { value: '100%', label: 'Grano Arábica hondureño de altura' },
-    { value: '-4 °C', label: 'Choque térmico sobre hielo cristal' },
-    {
-      value: `${availableCount} ${availableCount === 1 ? 'bebida' : 'bebidas'}`,
-      label: 'Cafés fríos, frappés y sodas',
-    },
-    {
-      value: Number.isFinite(minPrice) ? `Desde ${formatHNL(minPrice)}` : 'Desde L 85',
-      label: 'Precios claros en barra',
-    },
-  ];
+  const filteredDrawerItems =
+    effectiveSizeFilter === 'Todos'
+      ? availableItems
+      : availableItems.filter((item) => hasSizeOption(item, effectiveSizeFilter));
 
-  const craftPillars = [
-    {
-      index: '01',
-      title: siteConfig.pillar1Title,
-      body: siteConfig.pillar1Body,
-    },
-    {
-      index: '02',
-      title: siteConfig.pillar2Title,
-      body: siteConfig.pillar2Body,
-    },
-    {
-      index: '03',
-      title: siteConfig.pillar3Title,
-      body: siteConfig.pillar3Body,
-    },
-  ];
+  const minPrice = availableItems.reduce(
+    (min, item) => Math.min(min, getMinDrinkPrice(item)),
+    Number.POSITIVE_INFINITY
+  );
+  const displayMinPrice = Number.isFinite(minPrice) ? formatHNL(minPrice) : 'L 85';
+
+  const heroCutoutSrc = resolveHeroCutoutSrc(siteConfig.heroImage);
+  const heroMainDrink = availableItems[0] ?? INITIAL_MENU_SEED[0];
 
   const handleCopyAddress = async () => {
     try {
@@ -196,27 +189,50 @@ function LandingPage() {
     setSellerPanelOpen(true);
   };
 
+  const getActiveOptionForDrink = (drink: MenuItem): DrinkSizeOption => {
+    const drinkSizes = getDrinkSizes(drink);
+    if (effectiveSizeFilter !== 'Todos') {
+      const matched = drinkSizes.find(
+        (entry) => entry.label.toLowerCase() === effectiveSizeFilter.toLowerCase()
+      );
+      if (matched) return matched;
+    }
+    const storedLabel = selectedSizeByDrink[drink.id];
+    if (storedLabel) {
+      const matchedStored = drinkSizes.find(
+        (entry) => entry.label.toLowerCase() === storedLabel.toLowerCase()
+      );
+      if (matchedStored) return matchedStored;
+    }
+    return drinkSizes[0];
+  };
+
+  const handleDirectWhatsAppOrder = (drink: MenuItem, option: DrinkSizeOption) => {
+    const msg = `Hola Alaska Ice Dale Coffee, quiero pedir ${drink.name} en tamaño ${option.label} (${formatHNL(option.price)}).`;
+    const anchor = document.createElement('a');
+    anchor.href = buildWhatsAppUrl(siteConfig.whatsapp, msg);
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  };
+
   const handleContactSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (contactName.trim().length < 2) {
       setContactError('Por favor escribe tu nombre.');
       return;
     }
-    if (contactInfo.trim().length < 6) {
-      setContactError('Ingresa tu WhatsApp o correo para poder responderte.');
-      return;
-    }
-    if (contactMessage.trim().length < 6) {
-      setContactError('Cuéntanos brevemente tu duda o los detalles de tu evento.');
+    if (contactMessage.trim().length < 4) {
+      setContactError('Cuéntanos qué bebida o información necesitas.');
       return;
     }
     setContactError('');
 
     const formattedText = [
-      `Hola Alaska Ice · Dale Coffee`,
-      `Motivo: ${inquiryType}`,
+      'Hola Alaska Ice Dale Coffee',
       `Nombre: ${contactName.trim()}`,
-      `Contacto: ${contactInfo.trim()}`,
       `Mensaje: ${contactMessage.trim()}`,
     ].join('\n');
 
@@ -234,559 +250,513 @@ function LandingPage() {
   };
 
   return (
-    <MotionConfig reducedMotion="never">
-      <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-clip">
-        <Navbar />
+    <div className="relative min-h-[100dvh] w-full bg-[#08090B] text-[#F5F5F7] overflow-hidden flex flex-col justify-between">
+      {/* Single neutral overhead studio light from top center (no color glows) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_48%_40%_at_50%_6%,rgba(255,255,255,0.12)_0%,rgba(255,255,255,0.035)_48%,rgba(8,9,11,0)_78%)]"
+      />
 
-        <main className="flex-1">
-          {/* Section 1: Asymmetric Editorial Hero */}
-          <section
-            id="inicio"
-            className="pt-8 pb-14 sm:pt-12 sm:pb-20 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)]"
-          >
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-                {/* Left Copy Column (7 cols) */}
-                <motion.div
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  className="lg:col-span-7 flex flex-col justify-center py-2"
-                >
-                  <p className="text-sm font-semibold text-[var(--accent-cobalt)] mb-4">
-                    {siteConfig.heroKicker}
-                  </p>
+      {/* Top Corner Metadata (Mono, small, real editable facts) */}
+      <header className="relative z-10 w-full px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-start justify-between gap-4 font-mono text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-400">
+        <span>{siteConfig.locationLabel}</span>
+        {siteConfig.showHours && (
+          <span className="tabular-nums text-right">{siteConfig.hours}</span>
+        )}
+      </header>
 
-                  <h1 className="font-display text-[clamp(2.35rem,4.8vw,4.25rem)] font-bold tracking-tight leading-[1.04] text-[var(--ink-primary)] text-balance mb-6">
-                    {siteConfig.heroTitle}
-                  </h1>
+      {/* Center Stage: Edge-to-Edge Monumental Sans + Floating Cutout Drink Above Letters + Studio Shadow */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-2 py-8">
+        <h1 className="sr-only">
+          {siteConfig.heroTitle} — Cafés fríos, frappés y sodas italianas
+        </h1>
 
-                  <p className="text-base sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl mb-8">
-                    {siteConfig.heroSubtitle}
-                  </p>
+        {/* Massive edge-to-edge single thick sans title */}
+        <div
+          aria-hidden="true"
+          className="w-full flex items-center justify-center select-none pointer-events-none"
+        >
+          <span className="font-display font-black uppercase text-white text-[15.4vw] sm:text-[14.8vw] leading-[0.82] tracking-[-0.055em] whitespace-nowrap text-center">
+            {siteConfig.heroTitle || 'ALASKA ICE'}
+          </span>
+        </div>
 
-                  <div className="flex flex-wrap items-center gap-4">
-                    <a
-                      href="#menu"
-                      onClick={(e) => handleSmoothAnchor(e, '#menu')}
-                      className="inline-flex items-center gap-2 px-6 py-3.5 min-h-[44px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-cobalt)]"
-                    >
-                      <span>Explorar el menú</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </a>
+        {/* Floating cutout drink centered OVER the title, obscuring center letters, single 5s cycle */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-20">
+          <div className="studio-float w-[210px] sm:w-[270px] md:w-[320px] lg:w-[350px] aspect-square flex items-center justify-center">
+            <img
+              src={heroCutoutSrc}
+              alt={heroMainDrink.name}
+              referrerPolicy="no-referrer"
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
+              className="w-full h-full object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.85)]"
+            />
+          </div>
+          {/* Soft grounded studio floor shadow beneath floating drink */}
+          <div
+            aria-hidden="true"
+            className="studio-shadow w-36 sm:w-48 md:w-56 h-5 -mt-2 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.38)_45%,rgba(0,0,0,0)_74%)]"
+          />
+        </div>
+      </main>
 
-                    <a
-                      href="#visitanos"
-                      onClick={(e) => handleSmoothAnchor(e, '#visitanos')}
-                      className="inline-flex items-center px-3 py-3 min-h-[44px] text-sm font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-cobalt)] underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-                    >
-                      Dónde estamos
-                    </a>
-                  </div>
-                </motion.div>
+      {/* Bottom Corner Metadata + Single Frosted Glass Bar with 1 Primary Action Button */}
+      <footer className="relative z-20 w-full px-5 sm:px-8 lg:px-12 pb-6 sm:pb-8 flex flex-col gap-5">
+        <div className="w-full flex items-end justify-between gap-4 font-mono text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-400">
+          <span>{allSizes.length > 0 ? allSizes.join(' / ') : '16 oz / 20 oz'}</span>
+          <span className="tabular-nums text-right">Desde {displayMinPrice}</span>
+        </div>
 
-                {/* Right Focal Visual Column (5 cols) */}
-                <motion.div
-                  initial={{ opacity: 0, y: 22 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="lg:col-span-5 flex flex-col"
-                >
-                  <div className="flex-1 min-h-[340px] sm:min-h-[430px] rounded-2xl overflow-hidden bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
-                    <ResilientImage
-                      priority
-                      src={siteConfig.heroImage}
-                      alt={siteConfig.heroTitle}
-                      fallbackLabel="Alaska Ice · Dale Coffee"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-4 pt-3 text-xs text-[var(--ink-muted)]">
-                    <span>{activeMenuItems[0]?.name ?? 'Alaska Iced Latte'} · 16 oz / 20 oz</span>
-                    <span className="tabular-nums font-medium text-[var(--ink-secondary)]">
-                      {formatHNL(activeMenuItems[0]?.price16 ?? 85)}
-                    </span>
-                  </div>
-                </motion.div>
-              </div>
-
-              {/* 4-column typographic anchor strip */}
-              <FadeInUp delay={0.1}>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 border-t border-[var(--border-hairline)] pt-8 mt-12">
-                  {heroMetrics.map((metric) => (
-                    <div key={metric.label}>
-                      <p className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink-primary)] tracking-tight tabular-nums">
-                        {metric.value}
-                      </p>
-                      <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-1">
-                        {metric.label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </FadeInUp>
+        {/* Single Frosted Glass Bottom Bar with ONE action button */}
+        <div className="w-full flex justify-center">
+          <div className="w-full max-w-md px-3 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.14] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-between gap-4">
+            <div className="pl-2 min-w-0">
+              <p className="text-xs font-semibold text-white truncate">
+                {heroMainDrink.name}
+              </p>
+              <p className="font-mono text-[11px] text-zinc-300 tabular-nums">
+                {displayMinPrice}
+              </p>
             </div>
-          </section>
 
-          {/* Section 2: Asymmetric Specialties Showcase */}
-          <section id="especialidades" className="py-16 sm:py-24 bg-[var(--surface-card)]">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <FadeInUp>
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12 lg:mb-14">
-                  <div className="max-w-xl">
-                    <p className="text-sm font-semibold text-[var(--accent-cobalt)] mb-2">
-                      {siteConfig.specialtiesKicker}
-                    </p>
-                    <h2 className="font-display text-3xl sm:text-4xl font-bold text-[var(--ink-primary)] tracking-tight text-balance">
-                      {siteConfig.specialtiesTitle}
-                    </h2>
-                  </div>
-                  <p className="text-sm text-[var(--ink-secondary)] max-w-sm leading-relaxed">
-                    {siteConfig.specialtiesSubtitle}
-                  </p>
-                </div>
-              </FadeInUp>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="px-5 py-2.5 min-h-[42px] bg-white hover:bg-zinc-200 text-[#08090B] text-xs sm:text-sm font-bold rounded-xl transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Ver menú y pedir
+            </button>
+          </div>
+        </div>
+      </footer>
 
-              <SpecialtyShowcase items={activeMenuItems} />
-            </div>
-          </section>
-
-          {/* Section 3: Interactive Sticky-Sidebar Menu Board */}
-          <MenuCatalog
-            items={activeMenuItems}
-            loading={menuLoading}
-            isAuthorized={role.isStaff}
-            onOpenSellerPanel={openSellerPanel}
+      {/* Interactive Menu, Contact & CMS Sheet (Opens only when user clicks the frosted glass dock button) */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú completo y pedidos de Alaska Ice"
+        >
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setDrawerOpen(false)}
           />
 
-          {/* Section 4: Posts / Novedades */}
-          <PostsSection posts={activePosts} />
+          <div className="relative z-10 w-full max-w-3xl max-h-[90dvh] bg-[#101216] text-[#F5F5F7] border border-white/12 rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-white">
+                  Menú de barra en lempiras
+                </h2>
+                {siteConfig.showHours && (
+                  <p className="font-mono text-xs text-zinc-400 mt-0.5">
+                    {siteConfig.hours}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Cerrar menú"
+                className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-          {/* Section 5: Brand Story in Warm Roasted Espresso */}
-          <section
-            id="nosotros"
-            className="py-16 sm:py-24 bg-[var(--ink-primary)] text-[#F7F6F2]"
-          >
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
-                <div className="lg:col-span-7 lg:order-1 flex flex-col justify-center">
-                  <FadeInUp>
-                    <p className="text-sm font-medium text-[#D6D3CD] tracking-[0.01em] mb-3">
-                      {siteConfig.storyKicker}
-                    </p>
-                    <h2 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight text-balance mb-8">
-                      {siteConfig.storyTitle}
-                    </h2>
-                  </FadeInUp>
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
+              {/* Dynamic Size Filter */}
+              {allSizes.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
+                  <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+                    Filtrar tamaño
+                  </span>
+                  <div
+                    className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
+                    role="group"
+                    aria-label="Filtrar por tamaño"
+                  >
+                    {['Todos', ...allSizes].map((sizeLabel) => {
+                      const active =
+                        effectiveSizeFilter.toLowerCase() === sizeLabel.toLowerCase();
+                      return (
+                        <button
+                          key={sizeLabel}
+                          type="button"
+                          onClick={() => setSizeFilter(sizeLabel)}
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
+                            active
+                              ? 'bg-white text-[#08090B]'
+                              : 'text-zinc-300 hover:text-white'
+                          }`}
+                        >
+                          {sizeLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-                  <div className="divide-y divide-white/15 border-t border-b border-white/15">
-                    {craftPillars.map((pillar, index) => (
-                      <FadeInUp key={pillar.index} delay={index * 0.08}>
-                        <div className="py-6">
-                          <div className="flex items-baseline gap-3 mb-2">
-                            <span className="font-display text-sm font-bold text-[#93C5FD] tabular-nums">
-                              {pillar.index}
-                            </span>
-                            <h3 className="font-display text-lg sm:text-xl font-semibold text-white tracking-[0.01em]">
-                              {pillar.title}
-                            </h3>
-                          </div>
-                          <p className="text-sm sm:text-base text-[#D6D3CD] leading-relaxed pl-7">
-                            {pillar.body}
+              {/* Drinks Ledger */}
+              <div className="divide-y divide-white/10 border-b border-white/10">
+                {filteredDrawerItems.length === 0 ? (
+                  <p className="py-8 text-sm text-zinc-400 text-center">
+                    No hay bebidas disponibles en este tamaño.
+                  </p>
+                ) : (
+                  filteredDrawerItems.map((item) => {
+                    const drinkImg = resolveDrinkImage(item);
+                    const drinkSizes = getDrinkSizes(item);
+                    const activeOption = getActiveOptionForDrink(item);
+                    const displayPrice =
+                      effectiveSizeFilter !== 'Todos'
+                        ? getPriceForSize(item, effectiveSizeFilter)
+                        : activeOption.price;
+
+                    return (
+                      <article
+                        key={item.id}
+                        className="py-5 first:pt-0 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem(item)}
+                          aria-label={`Ampliar foto de ${item.name}`}
+                          className="w-22 h-22 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-zinc-900 shrink-0 cursor-pointer"
+                        >
+                          <ResilientImage
+                            src={drinkImg}
+                            alt={item.name}
+                            fallbackLabel={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 mb-1">
+                            {item.category}
                           </p>
+                          <h3 className="font-display text-lg font-bold text-white">
+                            {item.name}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-zinc-400 mt-1 leading-relaxed">
+                            {item.description}
+                          </p>
+
+                          {/* Per-drink available sizes */}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            {drinkSizes.map((opt) => {
+                              const isSelected =
+                                opt.label.toLowerCase() ===
+                                activeOption.label.toLowerCase();
+                              if (drinkSizes.length === 1 || effectiveSizeFilter !== 'Todos') {
+                                return (
+                                  <span
+                                    key={opt.label}
+                                    className={`px-2 py-0.5 text-[11px] font-mono rounded-md tabular-nums ${
+                                      isSelected
+                                        ? 'bg-white/15 text-white'
+                                        : 'bg-white/[0.04] text-zinc-400'
+                                    }`}
+                                  >
+                                    {opt.label} {formatHNL(opt.price)}
+                                  </span>
+                                );
+                              }
+                              return (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedSizeByDrink((prev) => ({
+                                      ...prev,
+                                      [item.id]: opt.label,
+                                    }))
+                                  }
+                                  className={`px-2.5 py-1 text-[11px] font-mono rounded-md transition-colors cursor-pointer tabular-nums ${
+                                    isSelected
+                                      ? 'bg-white text-[#08090B] font-semibold'
+                                      : 'bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white'
+                                  }`}
+                                >
+                                  {opt.label} {formatHNL(opt.price)}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </FadeInUp>
+
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                          <div className="text-left sm:text-right">
+                            <span className="font-display text-lg font-bold text-white tabular-nums block">
+                              {formatHNL(displayPrice)}
+                            </span>
+                            <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                              {activeOption.label}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDirectWhatsAppOrder(item, activeOption)}
+                            className="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white hover:text-[#08090B] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                          >
+                            Pedir por WhatsApp
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Latest Posts if available */}
+              {publishedPosts.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="font-display text-base font-bold text-white">
+                    Novedades
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    {publishedPosts.map((post) => (
+                      <div key={post.id} className="pt-3 border-t border-white/10">
+                        <p className="font-mono text-[11px] text-zinc-400 mb-1">
+                          {post.tag} / {post.publishedDate}
+                        </p>
+                        <p className="text-sm font-semibold text-white mb-1">
+                          {post.title}
+                        </p>
+                        <p className="text-xs text-zinc-400 leading-relaxed">
+                          {post.summary}
+                        </p>
+                      </div>
                     ))}
                   </div>
                 </div>
+              )}
 
-                <FadeInUp delay={0.1} className="lg:col-span-5 lg:order-2">
-                  <div className="h-full min-h-[320px] sm:min-h-[400px] rounded-2xl overflow-hidden bg-[#221D1A] border border-white/10">
-                    <ResilientImage
-                      src={siteConfig.storyImage}
-                      alt={siteConfig.storyTitle}
-                      fallbackLabel="Alaska Ice · Dale Coffee"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </FadeInUp>
-              </div>
-            </div>
-          </section>
-
-          {/* Section 6: Visit Us, Location & Direct Contact */}
-          <section
-            id="visitanos"
-            className="py-16 sm:py-24 bg-[var(--surface-card)] border-t border-[var(--border-hairline)]"
-          >
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-                <FadeInUp className="lg:col-span-5 space-y-8">
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--accent-cobalt)] mb-2">
-                      {siteConfig.visitKicker}
+              {/* Location & Direct WhatsApp Message */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-white/10">
+                <div className="space-y-3">
+                  <h3 className="font-display text-base font-bold text-white">
+                    Visítanos en barra
+                  </h3>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                    {siteConfig.address}
+                  </p>
+                  {siteConfig.addressReference && (
+                    <p className="text-xs text-zinc-400">
+                      {siteConfig.addressReference}
                     </p>
-                    <h2 className="font-display text-3xl sm:text-4xl font-bold text-[var(--ink-primary)] tracking-tight text-balance mb-4">
-                      {siteConfig.visitTitle}
-                    </h2>
-                    <p className="text-base text-[var(--ink-secondary)] leading-relaxed">
-                      {siteConfig.visitSubtitle}
+                  )}
+                  {siteConfig.showHours && (
+                    <p className="font-mono text-xs text-zinc-400 tabular-nums">
+                      Horario: {siteConfig.hours}
                     </p>
+                  )}
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    <a
+                      href={siteConfig.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 text-xs font-semibold bg-white text-[#08090B] rounded-lg hover:bg-zinc-200 transition-colors"
+                    >
+                      Google Maps
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyAddress}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors cursor-pointer"
+                    >
+                      {addressCopied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Copiada</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copiar dirección</span>
+                        </>
+                      )}
+                    </button>
                   </div>
-
-                  <div className="space-y-6 pt-6 border-t border-[var(--border-hairline)]">
-                    <div className="flex items-start gap-3.5">
-                      <MapPin
-                        className="w-5 h-5 text-[var(--accent-cobalt)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                          Dirección y ubicación
-                        </p>
-                        <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-relaxed">
-                          {siteConfig.address}
-                        </p>
-                        {siteConfig.addressReference && (
-                          <p className="text-xs text-[var(--ink-muted)] mt-1">
-                            {siteConfig.addressReference}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-3 mt-4">
-                          <a
-                            href={siteConfig.mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-semibold text-white bg-[var(--ink-primary)] hover:bg-[var(--accent-cobalt)] rounded-lg transition-colors whitespace-nowrap"
-                          >
-                            <span>Abrir en Google Maps</span>
-                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                          </a>
-                          <button
-                            type="button"
-                            onClick={handleCopyAddress}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] text-xs font-semibold text-[var(--ink-primary)] bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            {addressCopied ? (
-                              <>
-                                <Check
-                                  className="w-3.5 h-3.5 text-emerald-700"
-                                  aria-hidden="true"
-                                />
-                                <span className="text-emerald-700">Dirección copiada</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Copiar dirección</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3.5">
-                      <Clock
-                        className="w-5 h-5 text-[var(--accent-cobalt)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                          Horario de atención
-                        </p>
-                        <p className="text-sm text-[var(--ink-secondary)] mt-0.5 tabular-nums">
-                          {siteConfig.hours}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-3.5">
-                      <Phone
-                        className="w-5 h-5 text-[var(--accent-cobalt)] shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                          Contacto directo
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--ink-secondary)] mt-0.5 tabular-nums">
-                          <a
-                            href={buildWhatsAppUrl(siteConfig.whatsapp)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-[var(--accent-cobalt)] underline underline-offset-4 transition-colors"
-                          >
-                            WhatsApp: {siteConfig.whatsapp}
-                          </a>
-                          <span aria-hidden="true">·</span>
-                          <a
-                            href={buildInstagramUrl(siteConfig.instagram)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-[var(--accent-cobalt)] underline underline-offset-4 transition-colors"
-                          >
-                            Instagram: {siteConfig.instagram}
-                          </a>
-                        </div>
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap gap-4 pt-2 text-xs text-zinc-400">
+                    <a
+                      href={buildWhatsAppUrl(siteConfig.whatsapp)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white underline underline-offset-4"
+                    >
+                      WhatsApp {siteConfig.whatsapp}
+                    </a>
+                    <a
+                      href={buildInstagramUrl(siteConfig.instagram)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-white underline underline-offset-4"
+                    >
+                      Instagram {siteConfig.instagram}
+                    </a>
                   </div>
-                </FadeInUp>
+                </div>
 
-                <FadeInUp
-                  delay={0.1}
-                  className="lg:col-span-7 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl p-6 sm:p-8"
-                >
-                  <div id="contacto">
-                    {contactSent ? (
-                      <div className="py-10 text-center flex flex-col items-center">
-                        <CheckCircle2
-                          className="w-11 h-11 text-emerald-700 mb-4"
-                          aria-hidden="true"
-                        />
-                        <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)] mb-2">
-                          Tu mensaje está listo para WhatsApp, {contactName}
-                        </h3>
-                        <p className="text-sm text-[var(--ink-secondary)] max-w-md mb-6 leading-relaxed">
-                          Preparamos tu consulta sobre{' '}
-                          <span className="font-semibold text-[var(--ink-primary)]">
-                            {inquiryType}
-                          </span>
-                          . Si no se abrió automáticamente, haz clic abajo para enviarlo directo a nuestra barra.
-                        </p>
-                        <div className="flex flex-wrap items-center justify-center gap-3">
-                          <a
-                            href={whatsappHref || buildWhatsAppUrl(siteConfig.whatsapp)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors"
-                          >
-                            <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                            <span>Abrir en WhatsApp</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setContactSent(false);
-                              setContactName('');
-                              setContactInfo('');
-                              setContactMessage('');
-                              setWhatsappHref('');
-                            }}
-                            className="px-5 py-2.5 min-h-[42px] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-primary)] text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                          >
-                            Escribir otro mensaje
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <form onSubmit={handleContactSubmit} className="space-y-5">
-                        <div>
-                          <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)]">
-                            Escríbenos directamente por WhatsApp
-                          </h3>
-                          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-                            Pregúntanos por horarios, ingredientes o cotiza nuestra barra para tu próximo evento.
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label
-                              htmlFor="contact-name"
-                              className="block text-xs font-semibold text-[var(--ink-primary)] mb-1.5"
-                            >
-                              Tu nombre
-                            </label>
-                            <input
-                              id="contact-name"
-                              type="text"
-                              value={contactName}
-                              onChange={(e) => setContactName(e.target.value)}
-                              placeholder="Ej. Andrea Mejía"
-                              className="w-full px-3.5 py-2.5 text-sm bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-cobalt)] transition-colors"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="contact-info"
-                              className="block text-xs font-semibold text-[var(--ink-primary)] mb-1.5"
-                            >
-                              WhatsApp o correo
-                            </label>
-                            <input
-                              id="contact-info"
-                              type="text"
-                              value={contactInfo}
-                              onChange={(e) => setContactInfo(e.target.value)}
-                              placeholder="9800-0000 / correo@ejemplo.com"
-                              className="w-full px-3.5 py-2.5 text-sm bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-cobalt)] transition-colors"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <span className="block text-xs font-semibold text-[var(--ink-primary)] mb-1.5">
-                            Motivo
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            {(
-                              [
-                                'Barra para eventos',
-                                'Información del menú',
-                                'Consulta general',
-                              ] as const
-                            ).map((type) => (
-                              <button
-                                key={type}
-                                type="button"
-                                onClick={() => setInquiryType(type)}
-                                className={`px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                                  inquiryType === type
-                                    ? 'bg-[var(--ink-primary)] border-[var(--ink-primary)] text-white'
-                                    : 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--ink-muted)]'
-                                }`}
-                              >
-                                {type}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="contact-message"
-                            className="block text-xs font-semibold text-[var(--ink-primary)] mb-1.5"
-                          >
-                            Mensaje
-                          </label>
-                          <textarea
-                            id="contact-message"
-                            rows={3}
-                            value={contactMessage}
-                            onChange={(e) => setContactMessage(e.target.value)}
-                            placeholder="Cuéntanos qué te gustaría saber o la fecha de tu evento..."
-                            className="w-full px-3.5 py-2.5 text-sm bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-cobalt)] transition-colors resize-none"
-                          />
-                        </div>
-
-                        {contactError && (
-                          <p
-                            role="alert"
-                            className="text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"
-                          >
-                            {contactError}
-                          </p>
-                        )}
-
-                        <button
-                          type="submit"
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
+                <div>
+                  {contactSent ? (
+                    <div className="p-4 rounded-xl bg-white/[0.04] border border-white/10 space-y-3">
+                      <p className="text-sm font-semibold text-white">
+                        Mensaje preparado para WhatsApp
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={whatsappHref || buildWhatsAppUrl(siteConfig.whatsapp)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-4 py-2 text-xs font-semibold bg-white text-[#08090B] rounded-lg"
                         >
-                          <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                          <span>Enviar por WhatsApp</span>
+                          Abrir WhatsApp
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContactSent(false);
+                            setContactName('');
+                            setContactMessage('');
+                          }}
+                          className="px-4 py-2 text-xs font-semibold bg-white/10 text-white rounded-lg cursor-pointer"
+                        >
+                          Nuevo mensaje
                         </button>
-                      </form>
-                    )}
-                  </div>
-                </FadeInUp>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleContactSubmit} className="space-y-3">
+                      <h3 className="font-display text-base font-bold text-white">
+                        Consulta directa por WhatsApp
+                      </h3>
+                      <input
+                        type="text"
+                        value={contactName}
+                        onChange={(e) => setContactName(e.target.value)}
+                        placeholder="Tu nombre"
+                        className="w-full px-3 py-2 text-xs bg-white/[0.06] border border-white/12 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/40"
+                      />
+                      <textarea
+                        rows={2}
+                        value={contactMessage}
+                        onChange={(e) => setContactMessage(e.target.value)}
+                        placeholder="Consulta sobre bebidas o eventos..."
+                        className="w-full px-3 py-2 text-xs bg-white/[0.06] border border-white/12 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/40 resize-none"
+                      />
+                      {contactError && (
+                        <p className="text-xs text-rose-400">{contactError}</p>
+                      )}
+                      <button
+                        type="submit"
+                        className="px-4 py-2 text-xs font-semibold bg-white hover:bg-zinc-200 text-[#08090B] rounded-lg transition-colors cursor-pointer"
+                      >
+                        Enviar por WhatsApp
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
             </div>
-          </section>
-        </main>
 
-        {/* Quiet Editorial Footer */}
-        <footer className="bg-[var(--bg-canvas)] border-t border-[var(--border-hairline)] py-10">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div>
-              <p className="font-display text-lg font-bold text-[var(--ink-primary)]">
-                Alaska Ice · Dale Coffee
-              </p>
-              <p className="text-xs text-[var(--ink-muted)] mt-1">
-                Más que café, es actitud · © {new Date().getFullYear()} Todos los derechos reservados.
-              </p>
-            </div>
-
-            <nav
-              aria-label="Navegación pie de página"
-              className="flex flex-wrap items-center gap-6 text-sm text-[var(--ink-secondary)]"
-            >
-              <a
-                href="#especialidades"
-                onClick={(e) => handleSmoothAnchor(e, '#especialidades')}
-                className="hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-              >
-                Especialidades
-              </a>
-              <a
-                href="#menu"
-                onClick={(e) => handleSmoothAnchor(e, '#menu')}
-                className="hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-              >
-                Menú
-              </a>
-              <a
-                href="#novedades"
-                onClick={(e) => handleSmoothAnchor(e, '#novedades')}
-                className="hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-              >
-                Posts
-              </a>
-              <a
-                href="#nosotros"
-                onClick={(e) => handleSmoothAnchor(e, '#nosotros')}
-                className="hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-              >
-                Nosotros
-              </a>
-              <a
-                href="#visitanos"
-                onClick={(e) => handleSmoothAnchor(e, '#visitanos')}
-                className="hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap"
-              >
-                Ubicación
-              </a>
-              {(role.isStaff || !user) && (
+            {(role.isStaff || !user) && (
+              <div className="px-6 py-3 border-t border-white/10 flex items-center justify-between text-xs text-zinc-500">
+                <span>Alaska Ice Dale Coffee</span>
                 <button
                   type="button"
                   onClick={openSellerPanel}
-                  className="hover:text-[var(--accent-cobalt)] text-[var(--ink-muted)] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  className="hover:text-zinc-200 transition-colors cursor-pointer"
                 >
                   {role.isStaff ? 'Panel CMS' : 'Acceso equipo'}
                 </button>
-              )}
-            </nav>
+              </div>
+            )}
           </div>
-        </footer>
+        </div>
+      )}
 
-        {sellerPanelLoaded && (
-          <Suspense fallback={null}>
-            <SellerMenuPanel
-              isOpen={sellerPanelOpen}
-              onClose={() => setSellerPanelOpen(false)}
-              user={user}
-              authReady={authReady}
-              role={role}
-              items={activeMenuItems}
-              hasCloudMenu={hasCloudMenu}
-              posts={activePosts}
-              hasCloudPosts={hasCloudPosts}
-              siteConfig={siteConfig}
-              mediaAssets={mediaAssets}
-            />
-          </Suspense>
-        )}
-      </div>
-    </MotionConfig>
+      {/* Drink Photo Lightbox */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewItem.name}
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-[#121419] border border-white/12 rounded-2xl overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative aspect-square w-full bg-zinc-900">
+              <ResilientImage
+                src={resolveDrinkImage(previewItem)}
+                alt={previewItem.name}
+                fallbackLabel={previewItem.name}
+                className="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                aria-label="Cerrar foto"
+                className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 text-white inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 mb-1">
+                {previewItem.category}
+              </p>
+              <h3 className="font-display text-xl font-bold text-white mb-2">
+                {previewItem.name}
+              </h3>
+              <p className="text-xs text-zinc-400 leading-relaxed mb-4">
+                {previewItem.description}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10 font-mono text-xs text-zinc-300 tabular-nums">
+                {getDrinkSizes(previewItem).map((s) => (
+                  <span key={s.label}>
+                    {s.label} {formatHNL(s.price)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {sellerPanelLoaded && (
+        <Suspense fallback={null}>
+          <SellerMenuPanel
+            isOpen={sellerPanelOpen}
+            onClose={() => setSellerPanelOpen(false)}
+            user={user}
+            authReady={authReady}
+            role={role}
+            items={activeMenuItems}
+            hasCloudMenu={hasCloudMenu}
+            posts={activePosts}
+            hasCloudPosts={hasCloudPosts}
+            siteConfig={siteConfig}
+            mediaAssets={mediaAssets}
+          />
+        </Suspense>
+      )}
+    </div>
   );
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
-      <LandingPage />
+      <StudioLanding />
     </ErrorBoundary>
   );
 }

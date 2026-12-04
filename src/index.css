@@ -1,33 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  /* Core Palette: 2 Main Poles (Mineral Ice + Roasted Espresso) + 1 Glacial Cobalt Accent */
-  --bg-canvas: #F7F6F2;
-  --surface-card: #FFFFFF;
-  --surface-subtle: #EEEDE7;
-  --ink-primary: #151210;
-  --ink-secondary: #57534E;
-  --ink-muted: #78716C;
-  --border-hairline: #E2DFD7;
-  --accent-cobalt: #1447C6;
-  --accent-cobalt-hover: #0F379E;
+  --bg-studio: #08090B;
+  --surface-card: #121419;
+  --surface-subtle: #1A1D24;
+  --ink-primary: #F5F5F7;
+  --ink-secondary: #A1A1AA;
+  --ink-muted: #71717A;
+  --border-hairline: rgba(255, 255, 255, 0.12);
+  --accent-cobalt: #2563EB;
+  --accent-cobalt-hover: #1D4ED8;
 }
 
 @theme {
-  --font-display: "Fraunces", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    scroll-padding-top: 5.25rem;
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-studio);
     color: var(--ink-primary);
-  }
-
-  section[id] {
-    scroll-margin-top: 5.25rem;
   }
 
   h1,
@@ -35,18 +30,45 @@
   h3,
   .font-display {
     font-family: var(--font-display);
+    font-style: normal;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+@keyframes floatStudioCup {
+  0%,
+  100% {
+    transform: translateY(0px);
   }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes shadowStudioCup {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(0.88);
+    opacity: 0.45;
+  }
+}
+
+.studio-float {
+  animation: floatStudioCup 5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.studio-shadow {
+  animation: shadowStudioCup 5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-float,
+  .studio-shadow {
+    animation: none;
   }
 }

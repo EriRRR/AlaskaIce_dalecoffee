@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import {
   DEFAULT_SITE_CONFIG,
+  DrinkSizeOption,
   INITIAL_MENU_SEED,
   INITIAL_POSTS_SEED,
   MediaAsset,
@@ -38,8 +39,7 @@ export interface MenuItemInput {
   name: string;
   category: MenuCategory;
   description: string;
-  price16: number;
-  price20: number;
+  sizes: DrinkSizeOption[];
   available: boolean;
   featured: boolean;
   highlightNote: string;
@@ -151,12 +151,17 @@ export function subscribeToSiteConfig(
           visitKicker: String(d.visitKicker ?? DEFAULT_SITE_CONFIG.visitKicker),
           visitTitle: String(d.visitTitle ?? DEFAULT_SITE_CONFIG.visitTitle),
           visitSubtitle: String(d.visitSubtitle ?? DEFAULT_SITE_CONFIG.visitSubtitle),
+          locationLabel: String(d.locationLabel ?? DEFAULT_SITE_CONFIG.locationLabel),
           address: String(d.address ?? DEFAULT_SITE_CONFIG.address),
           addressReference: String(
             d.addressReference ?? DEFAULT_SITE_CONFIG.addressReference
           ),
           mapsUrl: String(d.mapsUrl ?? DEFAULT_SITE_CONFIG.mapsUrl),
           hours: String(d.hours ?? DEFAULT_SITE_CONFIG.hours),
+          showHours:
+            d.showHours !== undefined
+              ? Boolean(d.showHours)
+              : DEFAULT_SITE_CONFIG.showHours,
           whatsapp: String(d.whatsapp ?? DEFAULT_SITE_CONFIG.whatsapp),
           instagram: String(d.instagram ?? DEFAULT_SITE_CONFIG.instagram),
         },
@@ -178,35 +183,57 @@ export async function saveSiteConfig(
   uid: string
 ): Promise<void> {
   const payload: SiteConfig = {
-    heroKicker: input.heroKicker.trim().slice(0, 80),
-    heroTitle: input.heroTitle.trim().slice(0, 120),
-    heroSubtitle: input.heroSubtitle.trim().slice(0, 320),
+    heroKicker: input.heroKicker.trim().slice(0, 80) || DEFAULT_SITE_CONFIG.heroKicker,
+    heroTitle: input.heroTitle.trim().slice(0, 120) || DEFAULT_SITE_CONFIG.heroTitle,
+    heroSubtitle: input.heroSubtitle.trim().slice(0, 320) || DEFAULT_SITE_CONFIG.heroSubtitle,
     heroImage: validateImageUrlOrEmpty(input.heroImage) || DEFAULT_SITE_CONFIG.heroImage,
-    specialtiesKicker: input.specialtiesKicker.trim().slice(0, 80),
-    specialtiesTitle: input.specialtiesTitle.trim().slice(0, 120),
-    specialtiesSubtitle: input.specialtiesSubtitle.trim().slice(0, 240),
-    storyKicker: input.storyKicker.trim().slice(0, 80),
-    storyTitle: input.storyTitle.trim().slice(0, 140),
+    specialtiesKicker:
+      input.specialtiesKicker.trim().slice(0, 80) || DEFAULT_SITE_CONFIG.specialtiesKicker,
+    specialtiesTitle:
+      input.specialtiesTitle.trim().slice(0, 120) || DEFAULT_SITE_CONFIG.specialtiesTitle,
+    specialtiesSubtitle:
+      input.specialtiesSubtitle.trim().slice(0, 240) ||
+      DEFAULT_SITE_CONFIG.specialtiesSubtitle,
+    storyKicker: input.storyKicker.trim().slice(0, 80) || DEFAULT_SITE_CONFIG.storyKicker,
+    storyTitle: input.storyTitle.trim().slice(0, 140) || DEFAULT_SITE_CONFIG.storyTitle,
     storyImage: validateImageUrlOrEmpty(input.storyImage) || DEFAULT_SITE_CONFIG.storyImage,
-    pillar1Title: input.pillar1Title.trim().slice(0, 100),
-    pillar1Body: input.pillar1Body.trim().slice(0, 280),
-    pillar2Title: input.pillar2Title.trim().slice(0, 100),
-    pillar2Body: input.pillar2Body.trim().slice(0, 280),
-    pillar3Title: input.pillar3Title.trim().slice(0, 100),
-    pillar3Body: input.pillar3Body.trim().slice(0, 280),
-    visitKicker: input.visitKicker.trim().slice(0, 80),
-    visitTitle: input.visitTitle.trim().slice(0, 120),
-    visitSubtitle: input.visitSubtitle.trim().slice(0, 260),
+    pillar1Title: input.pillar1Title.trim().slice(0, 100) || DEFAULT_SITE_CONFIG.pillar1Title,
+    pillar1Body: input.pillar1Body.trim().slice(0, 280) || DEFAULT_SITE_CONFIG.pillar1Body,
+    pillar2Title: input.pillar2Title.trim().slice(0, 100) || DEFAULT_SITE_CONFIG.pillar2Title,
+    pillar2Body: input.pillar2Body.trim().slice(0, 280) || DEFAULT_SITE_CONFIG.pillar2Body,
+    pillar3Title: input.pillar3Title.trim().slice(0, 100) || DEFAULT_SITE_CONFIG.pillar3Title,
+    pillar3Body: input.pillar3Body.trim().slice(0, 280) || DEFAULT_SITE_CONFIG.pillar3Body,
+    visitKicker: input.visitKicker.trim().slice(0, 80) || DEFAULT_SITE_CONFIG.visitKicker,
+    visitTitle: input.visitTitle.trim().slice(0, 120) || DEFAULT_SITE_CONFIG.visitTitle,
+    visitSubtitle:
+      input.visitSubtitle.trim().slice(0, 260) || DEFAULT_SITE_CONFIG.visitSubtitle,
+    locationLabel: input.locationLabel.trim().slice(0, 60),
     address: input.address.trim().slice(0, 180),
     addressReference: input.addressReference.trim().slice(0, 180),
     mapsUrl: input.mapsUrl.trim().slice(0, 400),
     hours: input.hours.trim().slice(0, 100),
+    showHours: Boolean(input.showHours),
     whatsapp: input.whatsapp.trim().slice(0, 60),
     instagram: input.instagram.trim().slice(0, 60),
   };
 
+  if (payload.locationLabel.length < 2) {
+    throw new Error('La etiqueta corta de ubicación debe tener al menos 2 caracteres.');
+  }
+  if (payload.address.length < 4) {
+    throw new Error('La dirección debe tener al menos 4 caracteres.');
+  }
   if (!payload.mapsUrl.startsWith('https://')) {
     throw new Error('El enlace de Google Maps debe empezar con https://');
+  }
+  if (payload.hours.length < 4) {
+    throw new Error('El horario debe tener al menos 4 caracteres.');
+  }
+  if (payload.whatsapp.length < 4) {
+    throw new Error('El WhatsApp debe tener al menos 4 caracteres.');
+  }
+  if (payload.instagram.length < 2) {
+    throw new Error('El usuario de Instagram debe tener al menos 2 caracteres.');
   }
 
   try {
@@ -222,6 +249,32 @@ export async function saveSiteConfig(
 
 /* ---------------- MENU ITEMS ---------------- */
 
+function parseStoredSizes(data: Record<string, unknown>): DrinkSizeOption[] {
+  if (Array.isArray(data.sizes) && data.sizes.length > 0) {
+    const parsed = data.sizes
+      .map((entry) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const row = entry as Record<string, unknown>;
+        const label = String(row.label ?? '').trim().slice(0, 30);
+        const price = Math.round(Number(row.price ?? 0));
+        if (!label || !Number.isFinite(price) || price <= 0) return null;
+        return { label, price };
+      })
+      .filter((entry): entry is DrinkSizeOption => entry !== null)
+      .slice(0, 6);
+    if (parsed.length > 0) {
+      return parsed;
+    }
+  }
+
+  const fallback: DrinkSizeOption[] = [];
+  const p16 = Math.round(Number(data.price16 ?? 0));
+  const p20 = Math.round(Number(data.price20 ?? 0));
+  if (p16 > 0) fallback.push({ label: '16 oz', price: p16 });
+  if (p20 > 0 && p20 !== p16) fallback.push({ label: '20 oz', price: p20 });
+  return fallback.length > 0 ? fallback : [{ label: '16 oz', price: 85 }];
+}
+
 export function subscribeToMenu(
   onData: (items: MenuItem[], fromCloud: boolean) => void,
   onError: (err: Error) => void
@@ -236,13 +289,15 @@ export function subscribeToMenu(
       const items: MenuItem[] = snapshot.docs
         .map((d) => {
           const data = d.data();
+          const sizes = parseStoredSizes(data);
           return {
             id: d.id,
             name: String(data.name ?? ''),
             category: data.category as MenuCategory,
             description: String(data.description ?? ''),
-            price16: Number(data.price16 ?? 0),
-            price20: Number(data.price20 ?? 0),
+            price16: Number(data.price16 ?? sizes[0].price),
+            price20: Number(data.price20 ?? sizes[1]?.price ?? sizes[0].price),
+            sizes,
             available: Boolean(data.available),
             featured: Boolean(data.featured),
             highlightNote: String(data.highlightNote ?? ''),
@@ -263,13 +318,25 @@ export function subscribeToMenu(
   );
 }
 
-function sanitizeMenuInput(input: MenuItemInput): MenuItemInput {
+interface SanitizedMenuPayload {
+  name: string;
+  category: MenuCategory;
+  description: string;
+  price16: number;
+  price20: number;
+  sizes: DrinkSizeOption[];
+  available: boolean;
+  featured: boolean;
+  highlightNote: string;
+  imageUrl: string;
+  sortOrder: number;
+}
+
+function sanitizeMenuInput(input: MenuItemInput): SanitizedMenuPayload {
   const name = input.name.trim().slice(0, 80);
   const description = input.description.trim().slice(0, 240);
   const highlightNote = input.highlightNote.trim().slice(0, 60);
   const imageUrl = validateImageUrlOrEmpty(input.imageUrl);
-  const price16 = Math.min(2000, Math.max(1, Math.round(Number(input.price16) || 1)));
-  const price20 = Math.min(2000, Math.max(1, Math.round(Number(input.price20) || 1)));
   const sortOrder = Math.min(999, Math.max(0, Math.round(Number(input.sortOrder) || 0)));
 
   if (name.length < 2) throw new Error('El nombre debe tener al menos 2 caracteres.');
@@ -277,12 +344,36 @@ function sanitizeMenuInput(input: MenuItemInput): MenuItemInput {
     throw new Error('La descripción debe tener al menos 4 caracteres.');
   }
 
+  const seenLabels = new Set<string>();
+  const cleanSizes: DrinkSizeOption[] = [];
+  for (const raw of input.sizes.slice(0, 6)) {
+    const label = raw.label.trim().slice(0, 30);
+    const key = label.toLowerCase();
+    const price = Math.min(2000, Math.max(1, Math.round(Number(raw.price) || 0)));
+    if (!label) {
+      throw new Error('Cada tamaño agregado debe tener un nombre (ej. 12 oz, 16 oz, 24 oz).');
+    }
+    if (seenLabels.has(key)) {
+      throw new Error(`El tamaño "${label}" está repetido en esta bebida.`);
+    }
+    seenLabels.add(key);
+    cleanSizes.push({ label, price });
+  }
+
+  if (cleanSizes.length === 0) {
+    throw new Error('Agrega al menos un tamaño y precio para esta bebida.');
+  }
+
+  const price16 = cleanSizes[0].price;
+  const price20 = cleanSizes[1]?.price ?? cleanSizes[0].price;
+
   return {
     name,
     category: input.category,
     description,
     price16,
     price20,
+    sizes: cleanSizes,
     available: Boolean(input.available),
     featured: Boolean(input.featured),
     highlightNote,
@@ -342,6 +433,7 @@ export async function seedInitialMenu(uid: string): Promise<void> {
         description: item.description,
         price16: item.price16,
         price20: item.price20,
+        sizes: item.sizes,
         available: item.available,
         featured: item.featured,
         highlightNote: item.highlightNote,
@@ -377,6 +469,7 @@ export async function resetMenuToBaseSeed(
         description: item.description,
         price16: item.price16,
         price20: item.price20,
+        sizes: item.sizes,
         available: item.available,
         featured: item.featured,
         highlightNote: item.highlightNote,
