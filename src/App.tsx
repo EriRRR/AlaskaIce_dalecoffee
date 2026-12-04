@@ -1,6 +1,6 @@
 import { FormEvent, Suspense, lazy, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
-import { Check, Copy, Search, X } from 'lucide-react';
+import { Check, Copy, Search, WifiOff, X } from 'lucide-react';
 import {
   DEFAULT_SITE_CONFIG,
   DrinkSizeOption,
@@ -21,14 +21,22 @@ import {
   hasSizeOption,
   mergeCategoriesWithItems,
   resolveDrinkImage,
+  resolveHeroCutoutImage,
   resolveHeroProductImage,
-  resolveOptimizedImage,
 } from './data/menu';
 import { auth } from './lib/firebase';
+import { ensureHeroCutoutImage } from './lib/backgroundRemover';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { ResilientImage } from './components/ResilientImage';
+import { SubcategorySelect } from './components/SubcategorySelect';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
   StaffStatus,
+  getCachedCategories,
+  getCachedMenuItems,
+  getCachedPosts,
+  getCachedSiteConfig,
   recordOrderEvent,
   subscribeToCategories,
   subscribeToMedia,
@@ -65,33 +73,39 @@ function normalizeSearchText(text: string): string {
     .trim();
 }
 
-function resolveHeroCutoutSrc(heroImage: string): string {
-  if (
-    !heroImage ||
-    heroImage === '/assets/aistudio/alaska-iced-latte.webp' ||
-    heroImage === '/assets/aistudio/image_c4be6e7e.png'
-  ) {
-    return '/assets/aistudio/alaska-iced-latte-cutout.webp';
-  }
-  return heroImage;
-}
-
 function StudioLanding() {
-  const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [cloudItems, setCloudItems] = useState<MenuItem[]>([]);
-  const [hasCloudMenu, setHasCloudMenu] = useState(false);
-  const [cloudCategories, setCloudCategories] = useState<MenuCategoryGroup[]>([]);
-  const [hasCloudCategories, setHasCloudCategories] = useState(false);
+  const isOnline = useOnlineStatus();
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(() => getCachedSiteConfig());
+  const [cloudItems, setCloudItems] = useState<MenuItem[]>(
+    () => getCachedMenuItems().items
+  );
+  const [hasCloudMenu, setHasCloudMenu] = useState<boolean>(
+    () => getCachedMenuItems().fromCloud
+  );
+  const [cloudCategories, setCloudCategories] = useState<MenuCategoryGroup[]>(
+    () => getCachedCategories().categories
+  );
+  const [hasCloudCategories, setHasCloudCategories] = useState<boolean>(
+    () => getCachedCategories().fromCloud
+  );
 
-  const [cloudPosts, setCloudPosts] = useState<PostItem[]>([]);
-  const [hasCloudPosts, setHasCloudPosts] = useState(false);
+  const [cloudPosts, setCloudPosts] = useState<PostItem[]>(
+    () => getCachedPosts().posts
+  );
+  const [hasCloudPosts, setHasCloudPosts] = useState<boolean>(
+    () => getCachedPosts().fromCloud
+  );
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
 
   const [user, setUser] = useState<User | null>(auth.currentUser);
   const [authReady, setAuthReady] = useState(false);
   const [role, setRole] = useState<StaffStatus>({ isOwner: false, isStaff: false });
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('menu') === '1' || window.location.hash === '#menu';
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('Todas');
   const [subcategoryFilter, setSubcategoryFilter] = useState<string>('Todas');
@@ -279,14 +293,30 @@ function StudioLanding() {
   const heroPriceLabel =
     heroDrinkSizes.length > 1 ? `Desde ${heroMinPrice}` : heroMinPrice;
 
-  const heroCutoutSrc =
+  const rawHeroImg =
     heroMainDrink.id === siteConfig.heroProductId && siteConfig.heroImage
-      ? heroMainDrink.id === 'alaska-iced-latte'
-        ? resolveHeroCutoutSrc(siteConfig.heroImage)
-        : resolveOptimizedImage(siteConfig.heroImage)
+      ? resolveHeroCutoutImage(siteConfig.heroImage)
       : resolveHeroProductImage(heroMainDrink);
 
-  const isHeroCutout = heroCutoutSrc.includes('-cutout.');
+  const [heroCutoutSrc, setHeroCutoutSrc] = useState<string>(rawHeroImg);
+
+  useEffect(() => {
+    let active = true;
+    setHeroCutoutSrc(rawHeroImg);
+    if (rawHeroImg.includes('-cutout.')) {
+      return () => {
+        active = false;
+      };
+    }
+    void ensureHeroCutoutImage(rawHeroImg).then((cutout) => {
+      if (active && cutout) {
+        setHeroCutoutSrc(cutout);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [rawHeroImg]);
 
   const handleCopyAddress = async () => {
     try {
@@ -379,9 +409,18 @@ function StudioLanding() {
         className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_48%_40%_at_50%_6%,rgba(255,255,255,0.12)_0%,rgba(255,255,255,0.035)_48%,rgba(8,9,11,0)_78%)]"
       />
 
-      {/* Top Corner Metadata (Mono, small, real editable facts) */}
-      <header className="relative z-10 w-full px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-start justify-between gap-4 font-mono text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-400">
-        <span>{siteConfig.locationLabel}</span>
+      {/* Top Corner Logo & Real Schedule */}
+      <header className="relative z-10 w-full px-5 sm:px-8 lg:px-12 pt-5 sm:pt-7 flex items-center justify-between gap-4 font-mono text-[11px] sm:text-xs uppercase tracking-[0.14em] text-zinc-400">
+        <img
+          src="/assets/aistudio/alaska-ice-logo-round.webp"
+          alt={`Logo Alaska Ice Dale Coffee${siteConfig.locationLabel ? ` — ${siteConfig.locationLabel}` : ''}`}
+          width={56}
+          height={56}
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+          className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-contain select-none shrink-0 drop-shadow-[0_6px_18px_rgba(0,0,0,0.75)]"
+        />
         {siteConfig.showHours && (
           <span className="tabular-nums text-right">{siteConfig.hours}</span>
         )}
@@ -405,33 +444,21 @@ function StudioLanding() {
 
         {/* Floating product centered OVER the title, obscuring center letters, single 5s cycle */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-20">
-          <div
-            className={`studio-float aspect-square flex items-center justify-center ${
-              isHeroCutout
-                ? 'w-[210px] sm:w-[270px] md:w-[320px] lg:w-[350px]'
-                : 'w-[190px] sm:w-[245px] md:w-[290px] lg:w-[315px] rounded-3xl overflow-hidden shadow-[0_32px_60px_rgba(0,0,0,0.9)] ring-1 ring-white/12 bg-zinc-950'
-            }`}
-          >
+          <div className="studio-float aspect-square flex items-center justify-center w-[210px] sm:w-[270px] md:w-[320px] lg:w-[350px]">
             <img
-              src={heroCutoutSrc}
+              src={heroCutoutSrc || rawHeroImg}
               alt={heroMainDrink.name}
               referrerPolicy="no-referrer"
               loading="eager"
               decoding="sync"
               fetchPriority="high"
-              className={
-                isHeroCutout
-                  ? 'w-full h-full object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.85)]'
-                  : 'w-full h-full object-cover'
-              }
+              className="w-full h-full object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.85)]"
             />
           </div>
           {/* Soft grounded studio floor shadow beneath floating drink */}
           <div
             aria-hidden="true"
-            className={`studio-shadow w-36 sm:w-48 md:w-56 h-5 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.38)_45%,rgba(0,0,0,0)_74%)] ${
-              isHeroCutout ? '-mt-2' : 'mt-2'
-            }`}
+            className="studio-shadow -mt-2 w-36 sm:w-48 md:w-56 h-5 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.38)_45%,rgba(0,0,0,0)_74%)]"
           />
         </div>
       </main>
@@ -444,7 +471,13 @@ function StudioLanding() {
         </div>
 
         {/* Single Frosted Glass Bottom Bar with ONE action button */}
-        <div className="w-full flex justify-center">
+        <div className="w-full flex flex-col items-center gap-2.5">
+          {!isOnline && (
+            <p className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 font-mono text-[11px] text-amber-200">
+              <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Sin internet — Mostrando menú y precios guardados</span>
+            </p>
+          )}
           <div className="w-full max-w-md px-3 py-2.5 rounded-2xl bg-white/[0.08] backdrop-blur-xl border border-white/[0.14] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-between gap-4">
             <div className="pl-2 min-w-0">
               <p className="text-xs font-semibold text-white truncate">
@@ -506,6 +539,15 @@ function StudioLanding() {
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+              {!isOnline && (
+                <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/12 border border-amber-400/25 flex items-center gap-2.5 text-xs text-amber-200">
+                  <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Modo sin conexión activo: puedes consultar todas las bebidas, precios y horarios guardados.
+                  </span>
+                </div>
+              )}
+
               {/* Real-time search bar & Category / Subcategory / Size Filters */}
               <div className="space-y-3 pb-4 border-b border-white/10">
                 <div className="relative">
@@ -578,31 +620,20 @@ function StudioLanding() {
                       <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
                         Subcategoría
                       </span>
-                      <div
-                        className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
-                        role="group"
-                        aria-label="Filtrar por subcategoría"
-                      >
-                        {['Todas', ...drawerSubcategories].map((subName) => {
-                          const active =
-                            effectiveSubcategoryFilter.toLowerCase() ===
-                            subName.toLowerCase();
-                          return (
-                            <button
-                              key={subName}
-                              type="button"
-                              onClick={() => setSubcategoryFilter(subName)}
-                              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                                active
-                                  ? 'bg-white text-[#08090B]'
-                                  : 'text-zinc-300 hover:text-white'
-                              }`}
-                            >
-                              {subName}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <SubcategorySelect
+                        value={effectiveSubcategoryFilter}
+                        options={[
+                          { label: 'Todas', count: itemsInSelectedCategory.length },
+                          ...drawerSubcategories.map((subName) => ({
+                            label: subName,
+                            count: itemsInSelectedCategory.filter(
+                              (item) =>
+                                item.subcategory.toLowerCase() === subName.toLowerCase()
+                            ).length,
+                          })),
+                        ]}
+                        onChange={(nextSub) => setSubcategoryFilter(nextSub)}
+                      />
                     </div>
                   )}
 
@@ -845,6 +876,11 @@ function StudioLanding() {
                   <h3 className="font-display text-base font-bold text-white">
                     Visítanos en barra
                   </h3>
+                  {siteConfig.locationLabel && (
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+                      {siteConfig.locationLabel}
+                    </p>
+                  )}
                   <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
                     {siteConfig.address}
                   </p>
@@ -859,14 +895,16 @@ function StudioLanding() {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2.5 pt-1">
-                    <a
-                      href={siteConfig.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-2 text-xs font-semibold bg-white text-[#08090B] rounded-lg hover:bg-zinc-200 transition-colors"
-                    >
-                      Google Maps
-                    </a>
+                    {siteConfig.mapsUrl.trim().length > 0 && (
+                      <a
+                        href={siteConfig.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 text-xs font-semibold bg-white text-[#08090B] rounded-lg hover:bg-zinc-200 transition-colors"
+                      >
+                        Google Maps
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={handleCopyAddress}
@@ -894,14 +932,16 @@ function StudioLanding() {
                     >
                       WhatsApp {siteConfig.whatsapp}
                     </a>
-                    <a
-                      href={buildInstagramUrl(siteConfig.instagram)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-white underline underline-offset-4"
-                    >
-                      Instagram {siteConfig.instagram}
-                    </a>
+                    {siteConfig.instagram.trim().length > 0 && (
+                      <a
+                        href={buildInstagramUrl(siteConfig.instagram)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-white underline underline-offset-4"
+                      >
+                        Instagram {siteConfig.instagram}
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -968,15 +1008,18 @@ function StudioLanding() {
             </div>
 
             {(role.isStaff || !user) && (
-              <div className="px-6 py-3 border-t border-white/10 flex items-center justify-between text-xs text-zinc-500">
+              <div className="px-6 py-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
                 <span>Alaska Ice Dale Coffee</span>
-                <button
-                  type="button"
-                  onClick={openSellerPanel}
-                  className="hover:text-zinc-200 transition-colors cursor-pointer"
-                >
-                  {role.isStaff ? 'Panel CMS' : 'Acceso equipo'}
-                </button>
+                <div className="flex items-center gap-3">
+                  <PWAInstallButton />
+                  <button
+                    type="button"
+                    onClick={openSellerPanel}
+                    className="hover:text-zinc-200 transition-colors cursor-pointer"
+                  >
+                    {role.isStaff ? 'Panel CMS' : 'Acceso equipo'}
+                  </button>
+                </div>
               </div>
             )}
           </div>

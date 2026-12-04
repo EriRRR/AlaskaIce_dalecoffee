@@ -129,6 +129,7 @@ export const OPTIMIZED_IMAGE_MAP: Record<string, string> = {
   '/assets/aistudio/image_f2695738.png': '/assets/aistudio/frappe-cookies-mocha.webp',
   '/assets/aistudio/image_e9bab20c.png': '/assets/aistudio/soda-italiana-perlas.webp',
   '/assets/aistudio/image_0e1f59a6.png': '/assets/aistudio/alaska-ice-letrero.webp',
+  '/assets/aistudio/image_d6ad73fb.png': '/assets/aistudio/alaska-ice-logo-round.webp',
   '/src/assets/images/cold_brew_tonico_1796324377780.jpg':
     '/assets/aistudio/cold-brew-tonico.webp',
   '/src/assets/images/caramel_macchiato_ice_1796324377052.jpg':
@@ -434,8 +435,47 @@ const CATEGORY_FALLBACK_IMAGE: Record<string, string> = {
   Bebidas: '/assets/aistudio/alaska-iced-latte.webp',
 };
 
+export const HERO_CUTOUT_IMAGE_MAP: Record<string, string> = {
+  '/assets/aistudio/alaska-iced-latte.webp': '/assets/aistudio/alaska-iced-latte-cutout.webp',
+  '/assets/aistudio/image_c4be6e7e.png': '/assets/aistudio/alaska-iced-latte-cutout.webp',
+  '/assets/aistudio/frappe-cookies-mocha.webp': '/assets/aistudio/frappe-cookies-mocha-cutout.webp',
+  '/assets/aistudio/image_f2695738.png': '/assets/aistudio/frappe-cookies-mocha-cutout.webp',
+  '/assets/aistudio/soda-italiana-perlas.webp': '/assets/aistudio/soda-italiana-perlas-cutout.webp',
+  '/assets/aistudio/image_e9bab20c.png': '/assets/aistudio/soda-italiana-perlas-cutout.webp',
+  '/assets/aistudio/caramel-macchiato-ice.webp': '/assets/aistudio/caramel-macchiato-ice-cutout.webp',
+  '/src/assets/images/caramel_macchiato_ice_1796324377052.jpg':
+    '/assets/aistudio/caramel-macchiato-ice-cutout.webp',
+  '/assets/aistudio/cold-brew-tonico.webp': '/assets/aistudio/cold-brew-tonico-cutout.webp',
+  '/src/assets/images/cold_brew_tonico_1796324377780.jpg':
+    '/assets/aistudio/cold-brew-tonico-cutout.webp',
+  '/assets/aistudio/frappe-caramelo-espresso.webp':
+    '/assets/aistudio/frappe-caramelo-espresso-cutout.webp',
+  '/src/assets/images/frappe_caramelo_espresso_1796324377939.jpg':
+    '/assets/aistudio/frappe-caramelo-espresso-cutout.webp',
+  '/assets/aistudio/frappe-matcha-cream.webp': '/assets/aistudio/frappe-matcha-cream-cutout.webp',
+  '/src/assets/images/frappe_matcha_cream_1796324377340.jpg':
+    '/assets/aistudio/frappe-matcha-cream-cutout.webp',
+  '/assets/aistudio/soda-mango-maracuya.webp': '/assets/aistudio/soda-mango-maracuya-cutout.webp',
+  '/src/assets/images/soda_mango_maracuya_1796324377807.jpg':
+    '/assets/aistudio/soda-mango-maracuya-cutout.webp',
+  '/assets/aistudio/soda-mora-azul.webp': '/assets/aistudio/soda-mora-azul-cutout.webp',
+  '/src/assets/images/soda_mora_azul_1796324378452.jpg':
+    '/assets/aistudio/soda-mora-azul-cutout.webp',
+};
+
 export function resolveOptimizedImage(src: string): string {
   return OPTIMIZED_IMAGE_MAP[src] ?? src;
+}
+
+export function resolveHeroCutoutImage(src: string): string {
+  const trimmed = src.trim();
+  if (!trimmed) return '/assets/aistudio/alaska-iced-latte-cutout.webp';
+  const optimized = resolveOptimizedImage(trimmed);
+  return (
+    HERO_CUTOUT_IMAGE_MAP[trimmed] ??
+    HERO_CUTOUT_IMAGE_MAP[optimized] ??
+    optimized
+  );
 }
 
 export function resolveDrinkImage(item: MenuItem): string {
@@ -452,12 +492,5 @@ export function resolveDrinkImage(item: MenuItem): string {
 
 export function resolveHeroProductImage(item: MenuItem): string {
   const drinkImg = resolveDrinkImage(item);
-  if (
-    item.id === 'alaska-iced-latte' &&
-    (drinkImg === '/assets/aistudio/alaska-iced-latte.webp' ||
-      drinkImg === '/assets/aistudio/image_c4be6e7e.png')
-  ) {
-    return '/assets/aistudio/alaska-iced-latte-cutout.webp';
-  }
-  return drinkImg;
+  return resolveHeroCutoutImage(drinkImg);
 }

@@ -121,6 +121,65 @@ export async function verifyStaffRole(user: User | null): Promise<StaffStatus> {
   }
 }
 
+/* ---------------- OFFLINE SNAPSHOT CACHE ---------------- */
+
+const OFFLINE_SITE_CONFIG_KEY = 'alaska_offline_site_config_v1';
+const OFFLINE_MENU_KEY = 'alaska_offline_menu_v1';
+const OFFLINE_CATEGORIES_KEY = 'alaska_offline_categories_v1';
+const OFFLINE_POSTS_KEY = 'alaska_offline_posts_v1';
+
+function readOfflineCache<T>(key: string): T | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeOfflineCache<T>(key: string, value: T): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors cleanly
+  }
+}
+
+export function getCachedSiteConfig(): SiteConfig {
+  const cached = readOfflineCache<Partial<SiteConfig>>(OFFLINE_SITE_CONFIG_KEY);
+  return cached ? { ...DEFAULT_SITE_CONFIG, ...cached } : DEFAULT_SITE_CONFIG;
+}
+
+export function getCachedMenuItems(): { items: MenuItem[]; fromCloud: boolean } {
+  const cached = readOfflineCache<MenuItem[]>(OFFLINE_MENU_KEY);
+  if (Array.isArray(cached) && cached.length > 0) {
+    return { items: cached, fromCloud: true };
+  }
+  return { items: [], fromCloud: false };
+}
+
+export function getCachedCategories(): {
+  categories: MenuCategoryGroup[];
+  fromCloud: boolean;
+} {
+  const cached = readOfflineCache<MenuCategoryGroup[]>(OFFLINE_CATEGORIES_KEY);
+  if (Array.isArray(cached) && cached.length > 0) {
+    return { categories: cached, fromCloud: true };
+  }
+  return { categories: [], fromCloud: false };
+}
+
+export function getCachedPosts(): { posts: PostItem[]; fromCloud: boolean } {
+  const cached = readOfflineCache<PostItem[]>(OFFLINE_POSTS_KEY);
+  if (Array.isArray(cached) && cached.length > 0) {
+    return { posts: cached, fromCloud: true };
+  }
+  return { posts: [], fromCloud: false };
+}
+
 /* ---------------- SITE CONFIG ---------------- */
 
 export function subscribeToSiteConfig(
@@ -135,46 +194,45 @@ export function subscribeToSiteConfig(
         return;
       }
       const d = snap.data();
-      onData(
-        {
-          heroKicker: String(d.heroKicker ?? DEFAULT_SITE_CONFIG.heroKicker),
-          heroTitle: String(d.heroTitle ?? DEFAULT_SITE_CONFIG.heroTitle),
-          heroSubtitle: String(d.heroSubtitle ?? DEFAULT_SITE_CONFIG.heroSubtitle),
-          heroImage: String(d.heroImage ?? DEFAULT_SITE_CONFIG.heroImage),
-          heroProductId: String(d.heroProductId ?? DEFAULT_SITE_CONFIG.heroProductId),
-          specialtiesKicker: String(d.specialtiesKicker ?? DEFAULT_SITE_CONFIG.specialtiesKicker),
-          specialtiesTitle: String(d.specialtiesTitle ?? DEFAULT_SITE_CONFIG.specialtiesTitle),
-          specialtiesSubtitle: String(
-            d.specialtiesSubtitle ?? DEFAULT_SITE_CONFIG.specialtiesSubtitle
-          ),
-          storyKicker: String(d.storyKicker ?? DEFAULT_SITE_CONFIG.storyKicker),
-          storyTitle: String(d.storyTitle ?? DEFAULT_SITE_CONFIG.storyTitle),
-          storyImage: String(d.storyImage ?? DEFAULT_SITE_CONFIG.storyImage),
-          pillar1Title: String(d.pillar1Title ?? DEFAULT_SITE_CONFIG.pillar1Title),
-          pillar1Body: String(d.pillar1Body ?? DEFAULT_SITE_CONFIG.pillar1Body),
-          pillar2Title: String(d.pillar2Title ?? DEFAULT_SITE_CONFIG.pillar2Title),
-          pillar2Body: String(d.pillar2Body ?? DEFAULT_SITE_CONFIG.pillar2Body),
-          pillar3Title: String(d.pillar3Title ?? DEFAULT_SITE_CONFIG.pillar3Title),
-          pillar3Body: String(d.pillar3Body ?? DEFAULT_SITE_CONFIG.pillar3Body),
-          visitKicker: String(d.visitKicker ?? DEFAULT_SITE_CONFIG.visitKicker),
-          visitTitle: String(d.visitTitle ?? DEFAULT_SITE_CONFIG.visitTitle),
-          visitSubtitle: String(d.visitSubtitle ?? DEFAULT_SITE_CONFIG.visitSubtitle),
-          locationLabel: String(d.locationLabel ?? DEFAULT_SITE_CONFIG.locationLabel),
-          address: String(d.address ?? DEFAULT_SITE_CONFIG.address),
-          addressReference: String(
-            d.addressReference ?? DEFAULT_SITE_CONFIG.addressReference
-          ),
-          mapsUrl: String(d.mapsUrl ?? DEFAULT_SITE_CONFIG.mapsUrl),
-          hours: String(d.hours ?? DEFAULT_SITE_CONFIG.hours),
-          showHours:
-            d.showHours !== undefined
-              ? Boolean(d.showHours)
-              : DEFAULT_SITE_CONFIG.showHours,
-          whatsapp: String(d.whatsapp ?? DEFAULT_SITE_CONFIG.whatsapp),
-          instagram: String(d.instagram ?? DEFAULT_SITE_CONFIG.instagram),
-        },
-        true
-      );
+      const parsedConfig: SiteConfig = {
+        heroKicker: String(d.heroKicker ?? DEFAULT_SITE_CONFIG.heroKicker),
+        heroTitle: String(d.heroTitle ?? DEFAULT_SITE_CONFIG.heroTitle),
+        heroSubtitle: String(d.heroSubtitle ?? DEFAULT_SITE_CONFIG.heroSubtitle),
+        heroImage: String(d.heroImage ?? DEFAULT_SITE_CONFIG.heroImage),
+        heroProductId: String(d.heroProductId ?? DEFAULT_SITE_CONFIG.heroProductId),
+        specialtiesKicker: String(d.specialtiesKicker ?? DEFAULT_SITE_CONFIG.specialtiesKicker),
+        specialtiesTitle: String(d.specialtiesTitle ?? DEFAULT_SITE_CONFIG.specialtiesTitle),
+        specialtiesSubtitle: String(
+          d.specialtiesSubtitle ?? DEFAULT_SITE_CONFIG.specialtiesSubtitle
+        ),
+        storyKicker: String(d.storyKicker ?? DEFAULT_SITE_CONFIG.storyKicker),
+        storyTitle: String(d.storyTitle ?? DEFAULT_SITE_CONFIG.storyTitle),
+        storyImage: String(d.storyImage ?? DEFAULT_SITE_CONFIG.storyImage),
+        pillar1Title: String(d.pillar1Title ?? DEFAULT_SITE_CONFIG.pillar1Title),
+        pillar1Body: String(d.pillar1Body ?? DEFAULT_SITE_CONFIG.pillar1Body),
+        pillar2Title: String(d.pillar2Title ?? DEFAULT_SITE_CONFIG.pillar2Title),
+        pillar2Body: String(d.pillar2Body ?? DEFAULT_SITE_CONFIG.pillar2Body),
+        pillar3Title: String(d.pillar3Title ?? DEFAULT_SITE_CONFIG.pillar3Title),
+        pillar3Body: String(d.pillar3Body ?? DEFAULT_SITE_CONFIG.pillar3Body),
+        visitKicker: String(d.visitKicker ?? DEFAULT_SITE_CONFIG.visitKicker),
+        visitTitle: String(d.visitTitle ?? DEFAULT_SITE_CONFIG.visitTitle),
+        visitSubtitle: String(d.visitSubtitle ?? DEFAULT_SITE_CONFIG.visitSubtitle),
+        locationLabel: String(d.locationLabel ?? DEFAULT_SITE_CONFIG.locationLabel),
+        address: String(d.address ?? DEFAULT_SITE_CONFIG.address),
+        addressReference: String(
+          d.addressReference ?? DEFAULT_SITE_CONFIG.addressReference
+        ),
+        mapsUrl: String(d.mapsUrl ?? DEFAULT_SITE_CONFIG.mapsUrl),
+        hours: String(d.hours ?? DEFAULT_SITE_CONFIG.hours),
+        showHours:
+          d.showHours !== undefined
+            ? Boolean(d.showHours)
+            : DEFAULT_SITE_CONFIG.showHours,
+        whatsapp: String(d.whatsapp ?? DEFAULT_SITE_CONFIG.whatsapp),
+        instagram: String(d.instagram ?? DEFAULT_SITE_CONFIG.instagram),
+      };
+      writeOfflineCache(OFFLINE_SITE_CONFIG_KEY, parsedConfig);
+      onData(parsedConfig, true);
     },
     (error) => {
       try {
@@ -236,8 +294,8 @@ export async function saveSiteConfig(
   if (payload.address.length < 4) {
     throw new Error('La dirección debe tener al menos 4 caracteres.');
   }
-  if (!payload.mapsUrl.startsWith('https://')) {
-    throw new Error('El enlace de Google Maps debe empezar con https://');
+  if (payload.mapsUrl.length > 0 && !payload.mapsUrl.startsWith('https://')) {
+    throw new Error('Si agregas enlace de Google Maps, debe empezar con https://');
   }
   if (payload.hours.length < 4) {
     throw new Error('El horario debe tener al menos 4 caracteres.');
@@ -245,8 +303,8 @@ export async function saveSiteConfig(
   if (payload.whatsapp.length < 4) {
     throw new Error('El WhatsApp debe tener al menos 4 caracteres.');
   }
-  if (payload.instagram.length < 2) {
-    throw new Error('El usuario de Instagram debe tener al menos 2 caracteres.');
+  if (payload.instagram.length === 1) {
+    throw new Error('Escribe un usuario de Instagram válido o déjalo vacío.');
   }
 
   try {
@@ -325,6 +383,7 @@ export function subscribeToMenu(
           };
         })
         .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      writeOfflineCache(OFFLINE_MENU_KEY, items);
       onData(items, true);
     },
     (error) => {
@@ -591,6 +650,7 @@ export function subscribeToCategories(
         })
         .filter((cat) => cat.name.length > 0)
         .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      writeOfflineCache(OFFLINE_CATEGORIES_KEY, list);
       onData(list, true);
     },
     (error) => {
@@ -695,6 +755,7 @@ export function subscribeToPosts(
           published: Boolean(data.published),
         };
       });
+      writeOfflineCache(OFFLINE_POSTS_KEY, posts);
       onData(posts, true);
     },
     (error) => {

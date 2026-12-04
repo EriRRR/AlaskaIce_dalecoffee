@@ -9,6 +9,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  QrCode,
   ShieldAlert,
   ShieldCheck,
   Star,
@@ -36,8 +37,10 @@ import {
   formatItemCategoryPath,
   getDrinkSizes,
   resolveDrinkImage,
+  resolveHeroCutoutImage,
   resolveHeroProductImage,
 } from '../data/menu';
+import { ensureHeroCutoutImage } from '../lib/backgroundRemover';
 import { auth, googleProvider } from '../lib/firebase';
 import {
   compressImageFileDetailed,
@@ -75,6 +78,7 @@ import {
   uploadMediaAsset,
 } from '../services/cmsService';
 import { ImagePickerField } from './ImagePickerField';
+import { MenuQrModal } from './MenuQrModal';
 import { ResilientImage } from './ResilientImage';
 import { WeeklyOrdersChart } from './WeeklyOrdersChart';
 
@@ -188,6 +192,7 @@ export function SellerMenuPanel({
 
   // Weekly order analytics state (Staff)
   const [orderEvents, setOrderEvents] = useState<OrderEvent[]>([]);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   useEffect(() => {
     setWebForm(siteConfig);
@@ -232,7 +237,7 @@ export function SellerMenuPanel({
     setStatusMessage(msg);
     window.setTimeout(() => {
       setStatusMessage((curr) => (curr === msg ? '' : curr));
-    }, 2600);
+    }, 3800);
   };
 
   const handleGoogleSignIn = async () => {
@@ -379,7 +384,7 @@ export function SellerMenuPanel({
       if (editingMenuId) {
         await updateMenuItem(editingMenuId, menuForm, user.uid);
         if (editingMenuId === siteConfig.heroProductId) {
-          const previewHeroImg = resolveHeroProductImage({
+          const baseHeroImg = resolveHeroProductImage({
             id: editingMenuId,
             name: menuForm.name,
             category: menuForm.category,
@@ -395,6 +400,7 @@ export function SellerMenuPanel({
             imageUrl: menuForm.imageUrl,
             sortOrder: menuForm.sortOrder,
           });
+          const previewHeroImg = await ensureHeroCutoutImage(baseHeroImg);
           await saveSiteConfig(
             {
               ...siteConfig,
@@ -424,7 +430,7 @@ export function SellerMenuPanel({
     setPanelError('');
     try {
       if (!hasCloudMenu) await seedInitialMenu(user.uid);
-      const nextHeroImage = resolveHeroProductImage(item);
+      const nextHeroImage = await ensureHeroCutoutImage(resolveHeroProductImage(item));
       await saveSiteConfig(
         {
           ...siteConfig,
@@ -433,7 +439,7 @@ export function SellerMenuPanel({
         },
         user.uid
       );
-      notify(`"${item.name}" ahora es el producto de la página principal.`);
+      notify(`"${item.name}" ahora flota sin fondo en la página principal.`);
     } catch (err) {
       setPanelError(
         err instanceof Error ? err.message : 'No se pudo cambiar el producto principal.'
@@ -774,7 +780,15 @@ export function SellerMenuPanel({
     setSaving(true);
     setPanelError('');
     try {
-      await saveSiteConfig(webForm, user.uid);
+      const cleanedHeroImg = await ensureHeroCutoutImage(
+        resolveHeroCutoutImage(webForm.heroImage)
+      );
+      const nextConfig: SiteConfig = {
+        ...webForm,
+        heroImage: cleanedHeroImg,
+      };
+      setWebForm(nextConfig);
+      await saveSiteConfig(nextConfig, user.uid);
       notify('Textos e imágenes de la web actualizados en vivo.');
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al guardar la web.');
@@ -846,6 +860,52 @@ export function SellerMenuPanel({
       notify('Colaborador autorizado agregado.');
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al agregar colaborador.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleStaffMember = async (member: StaffMember) => {
+    if (!user || !role.isOwner) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await toggleStaffActive(member);
+      notify(
+        member.active
+          ? `Acceso de "${member.name}" pausado.`
+          : `Acceso de "${member.name}" reactivado.`
+      );
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'No se pudo actualizar el acceso.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveStaffMember = async (member: StaffMember) => {
+    if (!user || !role.isOwner) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await removeStaffMember(member.id);
+      notify(`"${member.name}" quitado del equipo.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'No se pudo quitar al colaborador.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteMediaAsset = async (asset: MediaAsset) => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await deleteMediaAsset(asset.id);
+      notify(`Imagen "${asset.title}" eliminada de la galería.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al eliminar imagen.');
     } finally {
       setSaving(false);
     }
@@ -1072,18 +1132,28 @@ export function SellerMenuPanel({
               {/* ==================== TAB: MENU ==================== */}
               {activeTab === 'menu' && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-xs text-[var(--ink-secondary)]">
                       {items.length} bebidas en catálogo
                     </p>
-                    <button
-                      type="button"
-                      onClick={openCreateMenu}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                      <span>Nueva bebida</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setQrModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] text-[var(--ink-primary)] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <QrCode className="w-4 h-4" aria-hidden="true" />
+                        <span>QR del menú</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openCreateMenu}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        <span>Nueva bebida</span>
+                      </button>
+                    </div>
                   </div>
 
                   {!hasCloudMenu && (
@@ -2101,7 +2171,7 @@ export function SellerMenuPanel({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold mb-1">
-                          Ciudad / Etiqueta corta (portada)
+                          Ciudad / Ubicación corta
                         </label>
                         <input
                           type="text"
@@ -2168,7 +2238,7 @@ export function SellerMenuPanel({
 
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Referencia de ubicación
+                        Referencia de ubicación (opcional)
                       </label>
                       <input
                         type="text"
@@ -2177,13 +2247,14 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, addressReference: e.target.value })
                         }
+                        placeholder="Opcional (ej. Frente a la rotonda principal)"
                         className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Enlace Google Maps (https://)
+                        Enlace Google Maps (opcional)
                       </label>
                       <input
                         type="url"
@@ -2192,6 +2263,7 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, mapsUrl: e.target.value })
                         }
+                        placeholder="Opcional (https://maps.google.com/...)"
                         className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
@@ -2213,7 +2285,7 @@ export function SellerMenuPanel({
                       </div>
                       <div>
                         <label className="block text-xs font-semibold mb-1">
-                          Instagram
+                          Instagram (opcional)
                         </label>
                         <input
                           type="text"
@@ -2222,9 +2294,24 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setWebForm({ ...webForm, instagram: e.target.value })
                           }
+                          placeholder="Opcional (ej. @alaskaice.hn)"
                           className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        Genera un código QR permanente para que tus clientes abran el menú sin importar cambios futuros de precios.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setQrModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                      >
+                        <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Generar QR del menú</span>
+                      </button>
                     </div>
                   </div>
 
@@ -2242,13 +2329,23 @@ export function SellerMenuPanel({
                         onChange={(e) => {
                           const nextId = e.target.value;
                           const matched = items.find((i) => i.id === nextId);
-                          setWebForm({
-                            ...webForm,
+                          const immediateHero = matched
+                            ? resolveHeroProductImage(matched)
+                            : resolveHeroCutoutImage(webForm.heroImage);
+                          setWebForm((prev) => ({
+                            ...prev,
                             heroProductId: nextId,
-                            heroImage: matched
-                              ? resolveHeroProductImage(matched)
-                              : webForm.heroImage,
-                          });
+                            heroImage: immediateHero,
+                          }));
+                          if (matched && !immediateHero.includes('-cutout.')) {
+                            void ensureHeroCutoutImage(immediateHero).then((cutout) => {
+                              setWebForm((prev) =>
+                                prev.heroProductId === nextId
+                                  ? { ...prev, heroImage: cutout }
+                                  : prev
+                              );
+                            });
+                          }
                         }}
                         className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                       >
@@ -2264,7 +2361,7 @@ export function SellerMenuPanel({
                         })}
                       </select>
                       <p className="text-[11px] text-[var(--ink-muted)] mt-1">
-                        Cambia el producto que flota en la portada principal, su foto, tamaños y precio en la barra inferior.
+                        Cambia el producto que flota sin fondo ni bordes en la portada principal, su foto, tamaños y precio.
                       </p>
                     </div>
                     <div>
@@ -2401,7 +2498,8 @@ export function SellerMenuPanel({
                               </span>
                               <button
                                 type="button"
-                                onClick={() => deleteMediaAsset(asset.id)}
+                                disabled={saving}
+                                onClick={() => handleDeleteMediaAsset(asset)}
                                 title="Eliminar de galería"
                                 className="text-[var(--ink-muted)] hover:text-rose-700 cursor-pointer shrink-0"
                               >
@@ -2492,7 +2590,7 @@ export function SellerMenuPanel({
                                 <button
                                   type="button"
                                   disabled={saving}
-                                  onClick={() => toggleStaffActive(member)}
+                                  onClick={() => handleToggleStaffMember(member)}
                                   title={
                                     member.active ? 'Pausar acceso' : 'Reactivar acceso'
                                   }
@@ -2513,7 +2611,7 @@ export function SellerMenuPanel({
                                 <button
                                   type="button"
                                   disabled={saving}
-                                  onClick={() => removeStaffMember(member.id)}
+                                  onClick={() => handleRemoveStaffMember(member)}
                                   title="Quitar del equipo"
                                   className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
                                 >
@@ -2544,6 +2642,33 @@ export function SellerMenuPanel({
           )}
         </div>
       </div>
+
+      <MenuQrModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        brandTitle={webForm.heroTitle || siteConfig.heroTitle}
+      />
+
+      {statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="drawer-panel-enter fixed bottom-5 right-5 sm:right-6 z-[75] max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0D0E12] text-white border border-white/15 shadow-[0_18px_40px_rgba(0,0,0,0.45)] text-xs font-semibold"
+        >
+          <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 inline-flex items-center justify-center shrink-0">
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+          <span className="leading-snug">{statusMessage}</span>
+          <button
+            type="button"
+            onClick={() => setStatusMessage('')}
+            aria-label="Cerrar notificación"
+            className="ml-1 w-6 h-6 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

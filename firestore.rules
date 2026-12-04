@@ -97,12 +97,12 @@ service cloud.firestore {
         && data.visitSubtitle is string && data.visitSubtitle.size() >= 4 && data.visitSubtitle.size() <= 260
         && data.address is string && data.address.size() >= 4 && data.address.size() <= 180
         && data.addressReference is string && data.addressReference.size() <= 180
-        && data.mapsUrl is string && data.mapsUrl.size() >= 8 && data.mapsUrl.size() <= 400 && data.mapsUrl.matches('^https://[^\\s]+$')
+        && data.mapsUrl is string && data.mapsUrl.size() <= 400 && (data.mapsUrl == '' || (data.mapsUrl.size() >= 8 && data.mapsUrl.matches('^https://[^\\s]+$')))
         && data.hours is string && data.hours.size() >= 4 && data.hours.size() <= 100
         && (!('showHours' in data) || data.showHours is bool)
         && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 2 && data.locationLabel.size() <= 60))
         && data.whatsapp is string && data.whatsapp.size() >= 4 && data.whatsapp.size() <= 60
-        && data.instagram is string && data.instagram.size() >= 2 && data.instagram.size() <= 60
+        && data.instagram is string && data.instagram.size() <= 60 && (data.instagram == '' || data.instagram.size() >= 2)
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
