@@ -11,6 +11,7 @@ import {
   Plus,
   ShieldAlert,
   ShieldCheck,
+  Star,
   Trash2,
   Upload,
   UserCheck,
@@ -21,10 +22,10 @@ import {
   DEFAULT_SIZE_SUGGESTIONS,
   DrinkSizeOption,
   INITIAL_MENU_SEED,
-  MENU_CATEGORIES,
   MediaAsset,
-  MenuCategory,
+  MenuCategoryGroup,
   MenuItem,
+  OrderEvent,
   POST_TAGS,
   PRESET_GALLERY,
   PostItem,
@@ -32,8 +33,10 @@ import {
   SiteConfig,
   StaffMember,
   formatHNL,
+  formatItemCategoryPath,
   getDrinkSizes,
   resolveDrinkImage,
+  resolveHeroProductImage,
 } from '../data/menu';
 import { auth, googleProvider } from '../lib/firebase';
 import {
@@ -46,26 +49,36 @@ import {
   PostItemInput,
   StaffStatus,
   addStaffMember,
+  clearOrderEvents,
+  createMenuCategory,
   createMenuItem,
   createPostItem,
   deleteMediaAsset,
+  deleteMenuCategory,
   deleteMenuItem,
+  deleteOrderEvent,
   deletePostItem,
+  recordOrderEvent,
   removeStaffMember,
   resetMenuToBaseSeed,
   saveSiteConfig,
+  seedInitialCategories,
   seedInitialMenu,
   seedInitialPosts,
+  subscribeToOrderEvents,
   subscribeToStaff,
+  toggleMenuItemSoldOut,
   toggleStaffActive,
+  updateMenuCategory,
   updateMenuItem,
   updatePostItem,
   uploadMediaAsset,
 } from '../services/cmsService';
 import { ImagePickerField } from './ImagePickerField';
 import { ResilientImage } from './ResilientImage';
+import { WeeklyOrdersChart } from './WeeklyOrdersChart';
 
-type AdminTab = 'menu' | 'posts' | 'web' | 'media' | 'staff';
+type AdminTab = 'menu' | 'stats' | 'categories' | 'posts' | 'web' | 'media' | 'staff';
 
 interface SellerMenuPanelProps {
   isOpen: boolean;
@@ -75,6 +88,8 @@ interface SellerMenuPanelProps {
   role: StaffStatus;
   items: MenuItem[];
   hasCloudMenu: boolean;
+  categories: MenuCategoryGroup[];
+  hasCloudCategories: boolean;
   posts: PostItem[];
   hasCloudPosts: boolean;
   siteConfig: SiteConfig;
@@ -83,13 +98,15 @@ interface SellerMenuPanelProps {
 
 const EMPTY_MENU_FORM: MenuItemInput = {
   name: '',
-  category: 'Cafés Fríos',
+  category: 'Bebidas',
+  subcategory: 'Cafés Fríos',
   description: '',
   sizes: [
     { label: '16 oz', price: 85 },
     { label: '20 oz', price: 105 },
   ],
   available: true,
+  soldOut: false,
   featured: false,
   highlightNote: '',
   imageUrl: '',
@@ -117,6 +134,8 @@ export function SellerMenuPanel({
   role,
   items,
   hasCloudMenu,
+  categories,
+  hasCloudCategories,
   posts,
   hasCloudPosts,
   siteConfig,
@@ -134,6 +153,19 @@ export function SellerMenuPanel({
   const [showMenuForm, setShowMenuForm] = useState(false);
   const [menuForm, setMenuForm] = useState<MenuItemInput>(EMPTY_MENU_FORM);
   const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
+  const [showQuickNewCategory, setShowQuickNewCategory] = useState(false);
+  const [quickNewCategoryName, setQuickNewCategoryName] = useState('');
+  const [showQuickNewSubcategory, setShowQuickNewSubcategory] = useState(false);
+  const [quickNewSubcategoryName, setQuickNewSubcategoryName] = useState('');
+  const [optimisticSoldOut, setOptimisticSoldOut] = useState<Record<string, boolean>>({});
+
+  // Categories manager state
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryFirstSub, setNewCategoryFirstSub] = useState('');
+  const [subDraftByCatId, setSubDraftByCatId] = useState<Record<string, string>>({});
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingCategoryName, setEditingCategoryName] = useState('');
+  const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState<string | null>(null);
 
   // Posts form state
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -154,9 +186,26 @@ export function SellerMenuPanel({
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffName, setNewStaffName] = useState('');
 
+  // Weekly order analytics state (Staff)
+  const [orderEvents, setOrderEvents] = useState<OrderEvent[]>([]);
+
   useEffect(() => {
     setWebForm(siteConfig);
   }, [siteConfig]);
+
+  useEffect(() => {
+    setOptimisticSoldOut((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const item of items) {
+        if (item.id in next && next[item.id] === item.soldOut) {
+          delete next[item.id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
 
   useEffect(() => {
     if (!role.isOwner || !isOpen) return;
@@ -166,6 +215,15 @@ export function SellerMenuPanel({
     );
     return () => unsubscribe();
   }, [role.isOwner, isOpen]);
+
+  useEffect(() => {
+    if (!role.isStaff || !isOpen) return;
+    const unsubscribe = subscribeToOrderEvents(
+      (events) => setOrderEvents(events),
+      (err) => setPanelError(err.message)
+    );
+    return () => unsubscribe();
+  }, [role.isStaff, isOpen]);
 
   if (!isOpen) return null;
 
@@ -236,12 +294,19 @@ export function SellerMenuPanel({
       items.some((item) => !baseSeedIds.has(item.id)));
 
   const openCreateMenu = () => {
+    const firstCat = categories[0];
     setEditingMenuId(null);
     setMenuForm({
       ...EMPTY_MENU_FORM,
+      category: firstCat?.name ?? 'Bebidas',
+      subcategory: firstCat?.subcategories[0] ?? '',
       sizes: EMPTY_MENU_FORM.sizes.map((s) => ({ ...s })),
       sortOrder: items.length + 1,
     });
+    setShowQuickNewCategory(false);
+    setQuickNewCategoryName('');
+    setShowQuickNewSubcategory(false);
+    setQuickNewSubcategoryName('');
     setPanelError('');
     setShowMenuForm(true);
   };
@@ -251,14 +316,20 @@ export function SellerMenuPanel({
     setMenuForm({
       name: item.name,
       category: item.category,
+      subcategory: item.subcategory,
       description: item.description,
       sizes: getDrinkSizes(item).map((s) => ({ ...s })),
       available: item.available,
+      soldOut: item.soldOut,
       featured: item.featured,
       highlightNote: item.highlightNote,
       imageUrl: item.imageUrl,
       sortOrder: item.sortOrder,
     });
+    setShowQuickNewCategory(false);
+    setQuickNewCategoryName('');
+    setShowQuickNewSubcategory(false);
+    setQuickNewSubcategoryName('');
     setPanelError('');
     setShowMenuForm(true);
   };
@@ -307,6 +378,32 @@ export function SellerMenuPanel({
       if (!hasCloudMenu) await seedInitialMenu(user.uid);
       if (editingMenuId) {
         await updateMenuItem(editingMenuId, menuForm, user.uid);
+        if (editingMenuId === siteConfig.heroProductId) {
+          const previewHeroImg = resolveHeroProductImage({
+            id: editingMenuId,
+            name: menuForm.name,
+            category: menuForm.category,
+            subcategory: menuForm.subcategory,
+            description: menuForm.description,
+            price16: menuForm.sizes[0]?.price ?? 85,
+            price20: menuForm.sizes[1]?.price ?? menuForm.sizes[0]?.price ?? 105,
+            sizes: menuForm.sizes,
+            available: menuForm.available,
+            soldOut: menuForm.soldOut,
+            featured: menuForm.featured,
+            highlightNote: menuForm.highlightNote,
+            imageUrl: menuForm.imageUrl,
+            sortOrder: menuForm.sortOrder,
+          });
+          await saveSiteConfig(
+            {
+              ...siteConfig,
+              heroProductId: editingMenuId,
+              heroImage: previewHeroImg,
+            },
+            user.uid
+          );
+        }
         notify(`"${menuForm.name.trim()}" actualizado.`);
       } else {
         await createMenuItem(menuForm, user.uid);
@@ -316,6 +413,31 @@ export function SellerMenuPanel({
       setEditingMenuId(null);
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'No se pudo guardar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSetHeroProduct = async (item: MenuItem) => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      if (!hasCloudMenu) await seedInitialMenu(user.uid);
+      const nextHeroImage = resolveHeroProductImage(item);
+      await saveSiteConfig(
+        {
+          ...siteConfig,
+          heroProductId: item.id,
+          heroImage: nextHeroImage,
+        },
+        user.uid
+      );
+      notify(`"${item.name}" ahora es el producto de la página principal.`);
+    } catch (err) {
+      setPanelError(
+        err instanceof Error ? err.message : 'No se pudo cambiar el producto principal.'
+      );
     } finally {
       setSaving(false);
     }
@@ -331,9 +453,11 @@ export function SellerMenuPanel({
         {
           name: item.name,
           category: item.category,
+          subcategory: item.subcategory,
           description: item.description,
           sizes: getDrinkSizes(item),
           available: !item.available,
+          soldOut: item.soldOut,
           featured: item.featured,
           highlightNote: item.highlightNote,
           imageUrl: item.imageUrl,
@@ -349,6 +473,30 @@ export function SellerMenuPanel({
     }
   };
 
+  const handleToggleMenuSoldOut = async (item: MenuItem) => {
+    if (!user) return;
+    const currentSoldOut = optimisticSoldOut[item.id] ?? item.soldOut;
+    const nextSoldOut = !currentSoldOut;
+    setOptimisticSoldOut((prev) => ({ ...prev, [item.id]: nextSoldOut }));
+    setPanelError('');
+    try {
+      if (!hasCloudMenu) await seedInitialMenu(user.uid);
+      await toggleMenuItemSoldOut(item.id, nextSoldOut, user.uid);
+      notify(
+        nextSoldOut
+          ? `"${item.name}" marcado como Agotado.`
+          : `"${item.name}" disponible nuevamente.`
+      );
+    } catch (err) {
+      setOptimisticSoldOut((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      setPanelError(err instanceof Error ? err.message : 'Error al actualizar disponibilidad.');
+    }
+  };
+
   const handleDeleteMenu = async (item: MenuItem) => {
     if (!user) return;
     setSaving(true);
@@ -359,6 +507,186 @@ export function SellerMenuPanel({
       notify(`"${item.name}" eliminado.`);
     } catch (err) {
       setPanelError(err instanceof Error ? err.message : 'Error al eliminar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /* ---------------- CATEGORIES & SUBCATEGORIES HANDLERS ---------------- */
+
+  const ensureCloudCategoriesSeeded = async () => {
+    if (!user || hasCloudCategories) return;
+    await seedInitialCategories(user.uid);
+  };
+
+  const handleCreateCategory = async (
+    nameRaw: string,
+    firstSubRaw: string,
+    selectInMenuForm = false
+  ) => {
+    if (!user) return;
+    const cleanName = nameRaw.trim().slice(0, 60);
+    const cleanSub = firstSubRaw.trim().slice(0, 60);
+    if (cleanName.length < 2) {
+      setPanelError('El nombre de la categoría debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (categories.some((c) => c.name.toLowerCase() === cleanName.toLowerCase())) {
+      setPanelError(`La categoría "${cleanName}" ya existe.`);
+      return;
+    }
+    setSaving(true);
+    setPanelError('');
+    try {
+      await ensureCloudCategoriesSeeded();
+      await createMenuCategory(
+        cleanName,
+        cleanSub ? [cleanSub] : [],
+        categories.length + 1,
+        user.uid
+      );
+      setNewCategoryName('');
+      setNewCategoryFirstSub('');
+      if (selectInMenuForm) {
+        setMenuForm((prev) => ({
+          ...prev,
+          category: cleanName,
+          subcategory: cleanSub,
+        }));
+        setShowQuickNewCategory(false);
+        setQuickNewCategoryName('');
+      }
+      notify(`Categoría "${cleanName}" creada.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al crear categoría.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveCategoryRename = async (cat: MenuCategoryGroup) => {
+    if (!user) return;
+    const cleanName = editingCategoryName.trim().slice(0, 60);
+    if (cleanName.length < 2) {
+      setPanelError('El nombre de la categoría debe tener al menos 2 caracteres.');
+      return;
+    }
+    setSaving(true);
+    setPanelError('');
+    try {
+      await ensureCloudCategoriesSeeded();
+      if (cat.id.startsWith('auto-')) {
+        await createMenuCategory(cleanName, cat.subcategories, cat.sortOrder, user.uid);
+      } else {
+        await updateMenuCategory(
+          cat.id,
+          cleanName,
+          cat.subcategories,
+          cat.sortOrder,
+          user.uid
+        );
+      }
+      setEditingCategoryId(null);
+      setEditingCategoryName('');
+      notify(`Categoría actualizada a "${cleanName}".`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al renombrar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddSubcategoryToGroup = async (
+    cat: MenuCategoryGroup,
+    subRaw: string,
+    selectInMenuForm = false
+  ) => {
+    if (!user) return;
+    const cleanSub = subRaw.trim().slice(0, 60);
+    if (!cleanSub) {
+      setPanelError('Escribe un nombre para la subcategoría.');
+      return;
+    }
+    if (cat.subcategories.some((s) => s.toLowerCase() === cleanSub.toLowerCase())) {
+      setPanelError(`La subcategoría "${cleanSub}" ya existe en ${cat.name}.`);
+      return;
+    }
+    setSaving(true);
+    setPanelError('');
+    try {
+      await ensureCloudCategoriesSeeded();
+      const nextSubs = [...cat.subcategories, cleanSub];
+      if (cat.id.startsWith('auto-')) {
+        await createMenuCategory(cat.name, nextSubs, cat.sortOrder, user.uid);
+      } else {
+        await updateMenuCategory(
+          cat.id,
+          cat.name,
+          nextSubs,
+          cat.sortOrder,
+          user.uid
+        );
+      }
+      setSubDraftByCatId((prev) => ({ ...prev, [cat.id]: '' }));
+      if (selectInMenuForm) {
+        setMenuForm((prev) => ({ ...prev, subcategory: cleanSub }));
+        setShowQuickNewSubcategory(false);
+        setQuickNewSubcategoryName('');
+      }
+      notify(`Subcategoría "${cleanSub}" agregada a ${cat.name}.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al agregar subcategoría.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemoveSubcategoryFromGroup = async (
+    cat: MenuCategoryGroup,
+    subToRemove: string
+  ) => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await ensureCloudCategoriesSeeded();
+      const nextSubs = cat.subcategories.filter((s) => s !== subToRemove);
+      if (cat.id.startsWith('auto-')) {
+        await createMenuCategory(cat.name, nextSubs, cat.sortOrder, user.uid);
+      } else {
+        await updateMenuCategory(
+          cat.id,
+          cat.name,
+          nextSubs,
+          cat.sortOrder,
+          user.uid
+        );
+      }
+      notify(`Subcategoría "${subToRemove}" eliminada.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al eliminar subcategoría.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteCategoryGroup = async (cat: MenuCategoryGroup) => {
+    if (!user) return;
+    if (categories.length <= 1) {
+      setPanelError('Debe existir al menos una categoría principal.');
+      return;
+    }
+    setSaving(true);
+    setPanelError('');
+    try {
+      await ensureCloudCategoriesSeeded();
+      if (!cat.id.startsWith('auto-')) {
+        await deleteMenuCategory(cat.id);
+      }
+      setConfirmDeleteCategoryId(null);
+      notify(`Categoría "${cat.name}" eliminada.`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'Error al eliminar categoría.');
     } finally {
       setSaving(false);
     }
@@ -523,6 +851,56 @@ export function SellerMenuPanel({
     }
   };
 
+  /* ---------------- WEEKLY ORDER ANALYTICS HANDLERS ---------------- */
+
+  const handleLogCounterOrder = async (item: MenuItem, size: DrinkSizeOption) => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await recordOrderEvent({
+        itemId: item.id,
+        itemName: item.name,
+        sizeLabel: size.label,
+        price: size.price,
+        source: 'barra',
+      });
+      notify(`Venta registrada: ${item.name} (${size.label}).`);
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'No se pudo registrar el pedido.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteOrderEvent = async (id: string) => {
+    if (!user) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await deleteOrderEvent(id);
+      notify('Registro eliminado.');
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'No se pudo eliminar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClearAllOrders = async () => {
+    if (!user || orderEvents.length === 0) return;
+    setSaving(true);
+    setPanelError('');
+    try {
+      await clearOrderEvents(orderEvents.map((evt) => evt.id));
+      notify('Historial semanal vaciado.');
+    } catch (err) {
+      setPanelError(err instanceof Error ? err.message : 'No se pudo vaciar el historial.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"
@@ -647,6 +1025,8 @@ export function SellerMenuPanel({
                 {(
                   [
                     { id: 'menu', label: 'Menú' },
+                    { id: 'stats', label: 'Más pedidos' },
+                    { id: 'categories', label: 'Categorías' },
                     { id: 'web', label: 'Ubicación y Web' },
                     { id: 'posts', label: 'Posts' },
                     { id: 'media', label: 'Imágenes' },
@@ -758,7 +1138,7 @@ export function SellerMenuPanel({
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-3">
                         <div>
                           <label className="block text-xs font-semibold mb-1">Nombre</label>
                           <input
@@ -771,26 +1151,157 @@ export function SellerMenuPanel({
                             className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
                           />
                         </div>
-                        <div>
-                          <label className="block text-xs font-semibold mb-1">
-                            Categoría
-                          </label>
-                          <select
-                            value={menuForm.category}
-                            onChange={(e) =>
-                              setMenuForm({
-                                ...menuForm,
-                                category: e.target.value as MenuCategory,
-                              })
-                            }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
-                          >
-                            {MENU_CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {cat}
-                              </option>
-                            ))}
-                          </select>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <label className="block text-xs font-semibold">
+                                Categoría
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setShowQuickNewCategory((prev) => !prev)}
+                                className="text-[11px] font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                              >
+                                {showQuickNewCategory ? 'Cerrar' : '+ Nueva'}
+                              </button>
+                            </div>
+                            <select
+                              value={menuForm.category}
+                              onChange={(e) => {
+                                const nextCategory = e.target.value;
+                                const matchedGroup = categories.find(
+                                  (c) => c.name === nextCategory
+                                );
+                                setMenuForm({
+                                  ...menuForm,
+                                  category: nextCategory,
+                                  subcategory: matchedGroup?.subcategories[0] ?? '',
+                                });
+                              }}
+                              className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            >
+                              {categories.map((cat) => (
+                                <option key={cat.id} value={cat.name}>
+                                  {cat.name}
+                                </option>
+                              ))}
+                              {!categories.some((c) => c.name === menuForm.category) &&
+                                menuForm.category && (
+                                  <option value={menuForm.category}>
+                                    {menuForm.category}
+                                  </option>
+                                )}
+                            </select>
+
+                            {showQuickNewCategory && (
+                              <div className="mt-2 flex items-center gap-1.5">
+                                <input
+                                  type="text"
+                                  maxLength={60}
+                                  value={quickNewCategoryName}
+                                  onChange={(e) =>
+                                    setQuickNewCategoryName(e.target.value)
+                                  }
+                                  placeholder="Ej. Postres"
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    handleCreateCategory(quickNewCategoryName, '', true)
+                                  }
+                                  className="px-2.5 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
+                                >
+                                  Crear
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <label className="block text-xs font-semibold">
+                                Subcategoría
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setShowQuickNewSubcategory((prev) => !prev)}
+                                className="text-[11px] font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                              >
+                                {showQuickNewSubcategory ? 'Cerrar' : '+ Nueva'}
+                              </button>
+                            </div>
+                            {(() => {
+                              const currentGroup = categories.find(
+                                (c) =>
+                                  c.name.toLowerCase() ===
+                                  menuForm.category.trim().toLowerCase()
+                              );
+                              const subOptions = currentGroup?.subcategories ?? [];
+                              return (
+                                <>
+                                  <select
+                                    value={menuForm.subcategory}
+                                    onChange={(e) =>
+                                      setMenuForm({
+                                        ...menuForm,
+                                        subcategory: e.target.value,
+                                      })
+                                    }
+                                    className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                                  >
+                                    <option value="">Sin subcategoría (general)</option>
+                                    {subOptions.map((sub) => (
+                                      <option key={sub} value={sub}>
+                                        {sub}
+                                      </option>
+                                    ))}
+                                    {menuForm.subcategory &&
+                                      !subOptions.some(
+                                        (s) =>
+                                          s.toLowerCase() ===
+                                          menuForm.subcategory.trim().toLowerCase()
+                                      ) && (
+                                        <option value={menuForm.subcategory}>
+                                          {menuForm.subcategory}
+                                        </option>
+                                      )}
+                                  </select>
+
+                                  {showQuickNewSubcategory && currentGroup && (
+                                    <div className="mt-2 flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        maxLength={60}
+                                        value={quickNewSubcategoryName}
+                                        onChange={(e) =>
+                                          setQuickNewSubcategoryName(e.target.value)
+                                        }
+                                        placeholder={`Nueva en ${currentGroup.name}`}
+                                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                          handleAddSubcategoryToGroup(
+                                            currentGroup,
+                                            quickNewSubcategoryName,
+                                            true
+                                          )
+                                        }
+                                        className="px-2.5 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
+                                      >
+                                        Agregar
+                                      </button>
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
                         </div>
                       </div>
 
@@ -964,6 +1475,17 @@ export function SellerMenuPanel({
                         <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
                           <input
                             type="checkbox"
+                            checked={menuForm.soldOut}
+                            onChange={(e) =>
+                              setMenuForm({ ...menuForm, soldOut: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-rose-600"
+                          />
+                          <span>Marcar como agotado</span>
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
                             checked={menuForm.featured}
                             onChange={(e) =>
                               setMenuForm({ ...menuForm, featured: e.target.checked })
@@ -985,80 +1507,372 @@ export function SellerMenuPanel({
                   )}
 
                   <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-2xl">
-                    {items.map((item) => (
+                    {items.map((item) => {
+                      const isSoldOut = optimisticSoldOut[item.id] ?? item.soldOut;
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div
+                              className={`w-11 h-11 rounded-lg overflow-hidden bg-[var(--surface-subtle)] border border-[var(--border-hairline)] shrink-0 transition-opacity ${
+                                isSoldOut ? 'opacity-50 grayscale' : ''
+                              }`}
+                            >
+                              <ResilientImage
+                                src={resolveDrinkImage(item)}
+                                alt={item.name}
+                                fallbackLabel={item.name}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs text-[var(--ink-muted)] tabular-nums truncate">
+                                {formatItemCategoryPath(item)} /{' '}
+                                {getDrinkSizes(item)
+                                  .map((s) => `${s.label} ${formatHNL(s.price)}`)
+                                  .join(', ')}
+                                {item.id === siteConfig.heroProductId && ' / En portada'}
+                                {!item.available && ' (Oculto)'}
+                              </p>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p
+                                  className={`font-display text-base font-bold truncate ${
+                                    isSoldOut ? 'text-[var(--ink-muted)] line-through' : ''
+                                  }`}
+                                >
+                                  {item.name}
+                                </p>
+                                {isSoldOut && (
+                                  <span className="px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-rose-100 text-rose-800 rounded shrink-0">
+                                    Agotado
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isSoldOut}
+                              aria-label={
+                                isSoldOut
+                                  ? `Quitar agotado a ${item.name}`
+                                  : `Marcar ${item.name} como agotado`
+                              }
+                              title={
+                                isSoldOut
+                                  ? 'Disponible en un clic'
+                                  : 'Marcar como Agotado en un clic'
+                              }
+                              onClick={() => handleToggleMenuSoldOut(item)}
+                              className={`h-9 px-2.5 inline-flex items-center gap-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                isSoldOut
+                                  ? 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                                  : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                                  isSoldOut ? 'bg-rose-600' : 'bg-zinc-300'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform ${
+                                    isSoldOut ? 'translate-x-3.5' : 'translate-x-0.5'
+                                  }`}
+                                />
+                              </span>
+                              <span>{isSoldOut ? 'Agotado' : 'Disponible'}</span>
+                            </button>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleSetHeroProduct(item)}
+                                title={
+                                  item.id === siteConfig.heroProductId
+                                    ? 'Producto actual en página principal'
+                                    : 'Poner en página principal'
+                                }
+                                aria-label={`Poner ${item.name} en página principal`}
+                                className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border cursor-pointer ${
+                                  item.id === siteConfig.heroProductId
+                                    ? 'border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)]/10 text-[var(--accent-cobalt)]'
+                                    : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                                }`}
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    item.id === siteConfig.heroProductId ? 'fill-current' : ''
+                                  }`}
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleToggleMenuVisible(item)}
+                                title={item.available ? 'Ocultar' : 'Mostrar'}
+                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] cursor-pointer"
+                              >
+                                {item.available ? (
+                                  <Eye className="w-4 h-4" />
+                                ) : (
+                                  <EyeOff className="w-4 h-4 text-amber-700" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditMenu(item)}
+                                title="Editar"
+                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              {confirmDeleteMenuId === item.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteMenu(item)}
+                                    className="px-2.5 h-9 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
+                                  >
+                                    Sí
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteMenuId(null)}
+                                    className="px-2 h-9 text-xs font-semibold bg-[var(--surface-subtle)] rounded-lg cursor-pointer"
+                                  >
+                                    No
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteMenuId(item.id)}
+                                  title="Eliminar"
+                                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ==================== TAB: CATEGORÍAS Y SUBCATEGORÍAS ==================== */}
+              {activeTab === 'categories' && (
+                <div className="space-y-5">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleCreateCategory(newCategoryName, newCategoryFirstSub, false);
+                    }}
+                    className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3"
+                  >
+                    <div>
+                      <h3 className="font-display text-base font-bold">
+                        Crear nueva categoría
+                      </h3>
+                      <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                        Organiza tu menú en categorías principales y sus subcategorías (por ejemplo, Bebidas contiene Cafés Fríos, Frappés y Sodas Italianas).
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Nombre de la categoría
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={newCategoryName}
+                          onChange={(e) => setNewCategoryName(e.target.value)}
+                          placeholder="Ej. Postres, Snacks, Combos"
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold mb-1">
+                          Primera subcategoría (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={newCategoryFirstSub}
+                          onChange={(e) => setNewCategoryFirstSub(e.target.value)}
+                          placeholder="Ej. Galletas, Pasteles"
+                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--accent-cobalt)] hover:bg-[var(--accent-cobalt-hover)] text-white text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>Crear categoría</span>
+                    </button>
+                  </form>
+
+                  <div className="space-y-3">
+                    {categories.map((cat) => (
                       <div
-                        key={item.id}
-                        className="p-3.5 flex items-center justify-between gap-3"
+                        key={cat.id}
+                        className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3"
                       >
-                        <div className="w-11 h-11 rounded-lg overflow-hidden bg-[var(--surface-subtle)] border border-[var(--border-hairline)] shrink-0">
-                          <ResilientImage
-                            src={resolveDrinkImage(item)}
-                            alt={item.name}
-                            fallbackLabel={item.name}
-                            className="w-full h-full object-cover"
+                        <div className="flex items-center justify-between gap-2">
+                          {editingCategoryId === cat.id ? (
+                            <div className="flex-1 flex items-center gap-2">
+                              <input
+                                type="text"
+                                maxLength={60}
+                                value={editingCategoryName}
+                                onChange={(e) => setEditingCategoryName(e.target.value)}
+                                className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                              />
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleSaveCategoryRename(cat)}
+                                className="px-3 py-1.5 text-xs font-semibold bg-[var(--accent-cobalt)] text-white rounded-lg cursor-pointer"
+                              >
+                                Guardar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingCategoryId(null)}
+                                className="px-2.5 py-1.5 text-xs font-semibold bg-[var(--surface-subtle)] rounded-lg cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <div>
+                                <h4 className="font-display text-base font-bold text-[var(--ink-primary)]">
+                                  {cat.name}
+                                </h4>
+                                <p className="text-[11px] text-[var(--ink-muted)]">
+                                  {cat.subcategories.length} subcategorías
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCategoryId(cat.id);
+                                    setEditingCategoryName(cat.name);
+                                  }}
+                                  title="Renombrar categoría"
+                                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-white cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                {confirmDeleteCategoryId === cat.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={saving}
+                                      onClick={() => handleDeleteCategoryGroup(cat)}
+                                      className="px-2.5 h-8 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
+                                    >
+                                      Sí
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteCategoryId(null)}
+                                      className="px-2 h-8 text-xs font-semibold bg-[var(--surface-subtle)] rounded-lg cursor-pointer"
+                                    >
+                                      No
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={categories.length <= 1}
+                                    onClick={() => setConfirmDeleteCategoryId(cat.id)}
+                                    title={
+                                      categories.length <= 1
+                                        ? 'Debe quedar al menos una categoría'
+                                        : 'Eliminar categoría'
+                                    }
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-white hover:text-rose-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* Subcategories inside this category */}
+                        <div className="flex flex-wrap gap-1.5">
+                          {cat.subcategories.length === 0 ? (
+                            <span className="text-xs text-[var(--ink-muted)]">
+                              Sin subcategorías todavía.
+                            </span>
+                          ) : (
+                            cat.subcategories.map((sub) => (
+                              <span
+                                key={sub}
+                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium bg-white border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)]"
+                              >
+                                <span>{sub}</span>
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => handleRemoveSubcategoryFromGroup(cat, sub)}
+                                  aria-label={`Quitar subcategoría ${sub}`}
+                                  className="w-5 h-5 inline-flex items-center justify-center rounded text-[var(--ink-muted)] hover:text-rose-700 hover:bg-[var(--surface-subtle)] cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={subDraftByCatId[cat.id] ?? ''}
+                            onChange={(e) =>
+                              setSubDraftByCatId((prev) => ({
+                                ...prev,
+                                [cat.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={`Nueva subcategoría dentro de ${cat.name}...`}
+                            className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
                           />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs text-[var(--ink-muted)] tabular-nums truncate">
-                            {item.category} /{' '}
-                            {getDrinkSizes(item)
-                              .map((s) => `${s.label} ${formatHNL(s.price)}`)
-                              .join(', ')}
-                            {!item.available && ' (Oculto)'}
-                          </p>
-                          <p className="font-display text-base font-bold truncate">
-                            {item.name}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             disabled={saving}
-                            onClick={() => handleToggleMenuVisible(item)}
-                            title={item.available ? 'Ocultar' : 'Mostrar'}
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] cursor-pointer"
+                            onClick={() =>
+                              handleAddSubcategoryToGroup(
+                                cat,
+                                subDraftByCatId[cat.id] ?? '',
+                                false
+                              )
+                            }
+                            className="px-3 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
                           >
-                            {item.available ? (
-                              <Eye className="w-4 h-4" />
-                            ) : (
-                              <EyeOff className="w-4 h-4 text-amber-700" />
-                            )}
+                            Agregar subcategoría
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditMenu(item)}
-                            title="Editar"
-                            className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
-                          {confirmDeleteMenuId === item.id ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteMenu(item)}
-                                className="px-2.5 h-9 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
-                              >
-                                Sí
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteMenuId(null)}
-                                className="px-2 h-9 text-xs font-semibold bg-[var(--surface-subtle)] rounded-lg cursor-pointer"
-                              >
-                                No
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteMenuId(item.id)}
-                              title="Eliminar"
-                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
                         </div>
                       </div>
                     ))}
@@ -1421,6 +2235,40 @@ export function SellerMenuPanel({
                     </h3>
                     <div>
                       <label className="block text-xs font-semibold mb-1">
+                        Producto destacado en la página principal
+                      </label>
+                      <select
+                        value={webForm.heroProductId}
+                        onChange={(e) => {
+                          const nextId = e.target.value;
+                          const matched = items.find((i) => i.id === nextId);
+                          setWebForm({
+                            ...webForm,
+                            heroProductId: nextId,
+                            heroImage: matched
+                              ? resolveHeroProductImage(matched)
+                              : webForm.heroImage,
+                          });
+                        }}
+                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                      >
+                        {items.map((item) => {
+                          const isSoldOut = optimisticSoldOut[item.id] ?? item.soldOut;
+                          return (
+                            <option key={item.id} value={item.id}>
+                              {item.name} ({formatItemCategoryPath(item)})
+                              {isSoldOut ? ' - Agotado' : ''}
+                              {!item.available ? ' - Oculto' : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <p className="text-[11px] text-[var(--ink-muted)] mt-1">
+                        Cambia el producto que flota en la portada principal, su foto, tamaños y precio en la barra inferior.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">
                         Titular principal
                       </label>
                       <input
@@ -1679,6 +2527,18 @@ export function SellerMenuPanel({
                     </>
                   )}
                 </div>
+              )}
+
+              {/* ==================== TAB: MÁS PEDIDOS (RECHARTS) ==================== */}
+              {activeTab === 'stats' && (
+                <WeeklyOrdersChart
+                  items={items}
+                  orderEvents={orderEvents}
+                  saving={saving}
+                  onLogCounterOrder={handleLogCounterOrder}
+                  onDeleteOrderEvent={handleDeleteOrderEvent}
+                  onClearAllOrders={handleClearAllOrders}
+                />
               )}
             </div>
           )}

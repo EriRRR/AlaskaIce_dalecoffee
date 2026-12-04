@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import {
-  MENU_CATEGORIES,
-  MenuCategory,
   MenuItem,
   formatHNL,
+  formatItemCategoryPath,
   getAllUniqueSizes,
   getDrinkSizes,
   getPriceForSize,
@@ -12,8 +11,6 @@ import {
   resolveDrinkImage,
 } from '../data/menu';
 import { ResilientImage } from './ResilientImage';
-
-const CATEGORIES: Array<'Todos' | MenuCategory> = ['Todos', ...MENU_CATEGORIES];
 
 interface MenuCatalogProps {
   items: MenuItem[];
@@ -28,11 +25,23 @@ export function MenuCatalog({
   isAuthorized,
   onOpenSellerPanel,
 }: MenuCatalogProps) {
-  const [activeCategory, setActiveCategory] = useState<'Todos' | MenuCategory>('Todos');
+  const [activeCategory, setActiveCategory] = useState<string>('Todos');
+  const [activeSubcategory, setActiveSubcategory] = useState<string>('Todas');
   const [sizeFilter, setSizeFilter] = useState<string>('Todos');
   const [previewItem, setPreviewItem] = useState<MenuItem | null>(null);
 
   const availableItems = items.filter((item) => item.available);
+  const categoryList = Array.from(
+    new Set(availableItems.map((i) => i.category).filter(Boolean))
+  );
+  const subcategoryList = Array.from(
+    new Set(
+      availableItems
+        .filter((i) => activeCategory === 'Todos' || i.category === activeCategory)
+        .map((i) => i.subcategory)
+        .filter(Boolean)
+    )
+  );
   const allSizes = getAllUniqueSizes(availableItems);
 
   useEffect(() => {
@@ -40,6 +49,12 @@ export function MenuCatalog({
       setSizeFilter('Todos');
     }
   }, [allSizes, sizeFilter]);
+
+  useEffect(() => {
+    if (activeSubcategory !== 'Todas' && !subcategoryList.includes(activeSubcategory)) {
+      setActiveSubcategory('Todas');
+    }
+  }, [subcategoryList, activeSubcategory]);
 
   useEffect(() => {
     if (!previewItem) return;
@@ -53,9 +68,11 @@ export function MenuCatalog({
   const visibleItems = availableItems.filter((item) => {
     const matchesCategory =
       activeCategory === 'Todos' || item.category === activeCategory;
+    const matchesSubcategory =
+      activeSubcategory === 'Todas' || item.subcategory === activeSubcategory;
     const matchesSize =
       sizeFilter === 'Todos' || hasSizeOption(item, sizeFilter);
-    return matchesCategory && matchesSize;
+    return matchesCategory && matchesSubcategory && matchesSize;
   });
 
   return (
@@ -71,7 +88,7 @@ export function MenuCatalog({
                 Menú de barra
               </h2>
               <p className="text-sm sm:text-base text-[var(--ink-secondary)] leading-relaxed">
-                Filtra por categoría o tamaño disponible y consulta precios en lempiras.
+                Filtra por categoría, subcategoría o tamaño disponible y consulta precios en lempiras.
               </p>
             </div>
 
@@ -82,15 +99,18 @@ export function MenuCatalog({
               <div
                 className="flex flex-wrap gap-2"
                 role="tablist"
-                aria-label="Filtrar bebidas por categoría"
+                aria-label="Filtrar productos por categoría"
               >
-                {CATEGORIES.map((category) => (
+                {['Todos', ...categoryList].map((category) => (
                   <button
                     key={category}
                     type="button"
                     role="tab"
                     aria-selected={activeCategory === category}
-                    onClick={() => setActiveCategory(category)}
+                    onClick={() => {
+                      setActiveCategory(category);
+                      setActiveSubcategory('Todas');
+                    }}
                     className={`px-3.5 py-2 min-h-[40px] text-xs font-semibold rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                       activeCategory === category
                         ? 'bg-[var(--ink-primary)] border-[var(--ink-primary)] text-white'
@@ -102,6 +122,36 @@ export function MenuCatalog({
                 ))}
               </div>
             </div>
+
+            {subcategoryList.length > 0 && (
+              <div className="space-y-2 pt-4 border-t border-[var(--border-hairline)]">
+                <span className="block text-xs font-mono uppercase tracking-wider text-[var(--ink-muted)]">
+                  Subcategoría
+                </span>
+                <div
+                  className="flex flex-wrap gap-2"
+                  role="tablist"
+                  aria-label="Filtrar por subcategoría"
+                >
+                  {['Todas', ...subcategoryList].map((sub) => (
+                    <button
+                      key={sub}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeSubcategory === sub}
+                      onClick={() => setActiveSubcategory(sub)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        activeSubcategory === sub
+                          ? 'bg-[var(--ink-primary)] border-[var(--ink-primary)] text-white'
+                          : 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {sub}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {allSizes.length > 0 && (
               <div className="space-y-2 pt-4 border-t border-[var(--border-hairline)]">
@@ -184,7 +234,9 @@ export function MenuCatalog({
                       <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-6">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[var(--ink-muted)] mb-1">
-                            <span className="uppercase tracking-wider">{item.category}</span>
+                            <span className="uppercase tracking-wider">
+                              {formatItemCategoryPath(item)}
+                            </span>
                             {item.highlightNote && (
                               <span className="font-sans font-medium text-[var(--accent-cobalt)]">
                                 {item.highlightNote}
@@ -249,7 +301,7 @@ export function MenuCatalog({
             </div>
             <div className="p-6">
               <p className="text-xs font-mono uppercase tracking-wider text-[var(--ink-muted)] mb-1.5">
-                {previewItem.category}
+                {formatItemCategoryPath(previewItem)}
               </p>
               <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)] tracking-tight mb-2">
                 {previewItem.name}

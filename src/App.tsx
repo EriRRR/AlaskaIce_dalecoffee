@@ -1,28 +1,36 @@
 import { FormEvent, Suspense, lazy, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
-import { Check, Copy, X } from 'lucide-react';
+import { Check, Copy, Search, X } from 'lucide-react';
 import {
   DEFAULT_SITE_CONFIG,
   DrinkSizeOption,
+  INITIAL_CATEGORY_SEED,
   INITIAL_MENU_SEED,
   INITIAL_POSTS_SEED,
   MediaAsset,
+  MenuCategoryGroup,
   MenuItem,
   PostItem,
   SiteConfig,
   formatHNL,
+  formatItemCategoryPath,
   getAllUniqueSizes,
   getDrinkSizes,
   getMinDrinkPrice,
   getPriceForSize,
   hasSizeOption,
+  mergeCategoriesWithItems,
   resolveDrinkImage,
+  resolveHeroProductImage,
+  resolveOptimizedImage,
 } from './data/menu';
 import { auth } from './lib/firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ResilientImage } from './components/ResilientImage';
 import {
   StaffStatus,
+  recordOrderEvent,
+  subscribeToCategories,
   subscribeToMedia,
   subscribeToMenu,
   subscribeToPosts,
@@ -49,6 +57,14 @@ function buildInstagramUrl(handleRaw: string): string {
   return `https://www.instagram.com/${cleaned || 'alaskaice.hn'}/`;
 }
 
+function normalizeSearchText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 function resolveHeroCutoutSrc(heroImage: string): string {
   if (
     !heroImage ||
@@ -64,6 +80,8 @@ function StudioLanding() {
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [cloudItems, setCloudItems] = useState<MenuItem[]>([]);
   const [hasCloudMenu, setHasCloudMenu] = useState(false);
+  const [cloudCategories, setCloudCategories] = useState<MenuCategoryGroup[]>([]);
+  const [hasCloudCategories, setHasCloudCategories] = useState(false);
 
   const [cloudPosts, setCloudPosts] = useState<PostItem[]>([]);
   const [hasCloudPosts, setHasCloudPosts] = useState(false);
@@ -74,6 +92,9 @@ function StudioLanding() {
   const [role, setRole] = useState<StaffStatus>({ isOwner: false, isStaff: false });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('Todas');
+  const [subcategoryFilter, setSubcategoryFilter] = useState<string>('Todas');
   const [sizeFilter, setSizeFilter] = useState<string>('Todos');
   const [selectedSizeByDrink, setSelectedSizeByDrink] = useState<Record<string, string>>({});
   const [previewItem, setPreviewItem] = useState<MenuItem | null>(null);
@@ -99,6 +120,13 @@ function StudioLanding() {
       },
       (err) => console.error(err)
     );
+    const unsubCategories = subscribeToCategories(
+      (cats, fromCloud) => {
+        setCloudCategories(cats);
+        setHasCloudCategories(fromCloud);
+      },
+      (err) => console.error(err)
+    );
     const unsubPosts = subscribeToPosts(
       (posts, fromCloud) => {
         setCloudPosts(posts);
@@ -114,6 +142,7 @@ function StudioLanding() {
     return () => {
       unsubSite();
       unsubMenu();
+      unsubCategories();
       unsubPosts();
       unsubMedia();
     };
@@ -149,9 +178,64 @@ function StudioLanding() {
   }, [drawerOpen, previewItem]);
 
   const activeMenuItems = hasCloudMenu ? cloudItems : INITIAL_MENU_SEED;
+  const activeCategories = mergeCategoriesWithItems(
+    hasCloudCategories ? cloudCategories : INITIAL_CATEGORY_SEED,
+    activeMenuItems
+  );
   const activePosts = hasCloudPosts ? cloudPosts : INITIAL_POSTS_SEED;
   const availableItems = activeMenuItems.filter((item) => item.available);
   const publishedPosts = activePosts.filter((post) => post.published);
+
+  const drawerCategories = activeCategories
+    .map((cat) => cat.name)
+    .filter((catName) =>
+      availableItems.some(
+        (item) => item.category.toLowerCase() === catName.toLowerCase()
+      )
+    );
+
+  const effectiveCategoryFilter =
+    categoryFilter === 'Todas' ||
+    drawerCategories.some((c) => c.toLowerCase() === categoryFilter.toLowerCase())
+      ? categoryFilter
+      : 'Todas';
+
+  const itemsInSelectedCategory =
+    effectiveCategoryFilter === 'Todas'
+      ? availableItems
+      : availableItems.filter(
+          (item) =>
+            item.category.toLowerCase() === effectiveCategoryFilter.toLowerCase()
+        );
+
+  const configuredSubsForSelection =
+    effectiveCategoryFilter === 'Todas'
+      ? activeCategories.flatMap((c) => c.subcategories)
+      : (activeCategories.find(
+          (c) => c.name.toLowerCase() === effectiveCategoryFilter.toLowerCase()
+        )?.subcategories ?? []);
+
+  const drawerSubcategories = Array.from(
+    new Set(
+      [
+        ...configuredSubsForSelection,
+        ...itemsInSelectedCategory.map((i) => i.subcategory),
+      ].filter((sub) =>
+        Boolean(sub) &&
+        itemsInSelectedCategory.some(
+          (item) => item.subcategory.toLowerCase() === sub.toLowerCase()
+        )
+      )
+    )
+  );
+
+  const effectiveSubcategoryFilter =
+    subcategoryFilter === 'Todas' ||
+    drawerSubcategories.some(
+      (s) => s.toLowerCase() === subcategoryFilter.toLowerCase()
+    )
+      ? subcategoryFilter
+      : 'Todas';
 
   const allSizes = getAllUniqueSizes(availableItems);
   const effectiveSizeFilter =
@@ -160,19 +244,49 @@ function StudioLanding() {
       ? sizeFilter
       : 'Todos';
 
-  const filteredDrawerItems =
-    effectiveSizeFilter === 'Todos'
-      ? availableItems
-      : availableItems.filter((item) => hasSizeOption(item, effectiveSizeFilter));
+  const normalizedSearch = normalizeSearchText(searchQuery);
 
-  const minPrice = availableItems.reduce(
+  const filteredDrawerItems = itemsInSelectedCategory.filter((item) => {
+    const matchesSub =
+      effectiveSubcategoryFilter === 'Todas' ||
+      item.subcategory.toLowerCase() === effectiveSubcategoryFilter.toLowerCase();
+    const matchesSize =
+      effectiveSizeFilter === 'Todos' || hasSizeOption(item, effectiveSizeFilter);
+    const matchesSearch =
+      normalizedSearch.length === 0 ||
+      normalizeSearchText(
+        `${item.name} ${item.description} ${item.highlightNote} ${item.category} ${item.subcategory}`
+      ).includes(normalizedSearch);
+    return matchesSub && matchesSize && matchesSearch;
+  });
+
+  const inStockItems = availableItems.filter((item) => !item.soldOut);
+  const pricePool = inStockItems.length > 0 ? inStockItems : availableItems;
+  const minPrice = pricePool.reduce(
     (min, item) => Math.min(min, getMinDrinkPrice(item)),
     Number.POSITIVE_INFINITY
   );
   const displayMinPrice = Number.isFinite(minPrice) ? formatHNL(minPrice) : 'L 85';
 
-  const heroCutoutSrc = resolveHeroCutoutSrc(siteConfig.heroImage);
-  const heroMainDrink = availableItems[0] ?? INITIAL_MENU_SEED[0];
+  const heroMainDrink =
+    availableItems.find((item) => item.id === siteConfig.heroProductId) ??
+    activeMenuItems.find((item) => item.id === siteConfig.heroProductId) ??
+    availableItems[0] ??
+    INITIAL_MENU_SEED[0];
+
+  const heroDrinkSizes = getDrinkSizes(heroMainDrink);
+  const heroMinPrice = formatHNL(getMinDrinkPrice(heroMainDrink));
+  const heroPriceLabel =
+    heroDrinkSizes.length > 1 ? `Desde ${heroMinPrice}` : heroMinPrice;
+
+  const heroCutoutSrc =
+    heroMainDrink.id === siteConfig.heroProductId && siteConfig.heroImage
+      ? heroMainDrink.id === 'alaska-iced-latte'
+        ? resolveHeroCutoutSrc(siteConfig.heroImage)
+        : resolveOptimizedImage(siteConfig.heroImage)
+      : resolveHeroProductImage(heroMainDrink);
+
+  const isHeroCutout = heroCutoutSrc.includes('-cutout.');
 
   const handleCopyAddress = async () => {
     try {
@@ -208,6 +322,14 @@ function StudioLanding() {
   };
 
   const handleDirectWhatsAppOrder = (drink: MenuItem, option: DrinkSizeOption) => {
+    void recordOrderEvent({
+      itemId: drink.id,
+      itemName: drink.name,
+      sizeLabel: option.label,
+      price: option.price,
+      source: 'whatsapp',
+    }).catch(() => {});
+
     const msg = `Hola Alaska Ice Dale Coffee, quiero pedir ${drink.name} en tamaño ${option.label} (${formatHNL(option.price)}).`;
     const anchor = document.createElement('a');
     anchor.href = buildWhatsAppUrl(siteConfig.whatsapp, msg);
@@ -281,9 +403,15 @@ function StudioLanding() {
           </span>
         </div>
 
-        {/* Floating cutout drink centered OVER the title, obscuring center letters, single 5s cycle */}
+        {/* Floating product centered OVER the title, obscuring center letters, single 5s cycle */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-20">
-          <div className="studio-float w-[210px] sm:w-[270px] md:w-[320px] lg:w-[350px] aspect-square flex items-center justify-center">
+          <div
+            className={`studio-float aspect-square flex items-center justify-center ${
+              isHeroCutout
+                ? 'w-[210px] sm:w-[270px] md:w-[320px] lg:w-[350px]'
+                : 'w-[190px] sm:w-[245px] md:w-[290px] lg:w-[315px] rounded-3xl overflow-hidden shadow-[0_32px_60px_rgba(0,0,0,0.9)] ring-1 ring-white/12 bg-zinc-950'
+            }`}
+          >
             <img
               src={heroCutoutSrc}
               alt={heroMainDrink.name}
@@ -291,13 +419,19 @@ function StudioLanding() {
               loading="eager"
               decoding="sync"
               fetchPriority="high"
-              className="w-full h-full object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.85)]"
+              className={
+                isHeroCutout
+                  ? 'w-full h-full object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.85)]'
+                  : 'w-full h-full object-cover'
+              }
             />
           </div>
           {/* Soft grounded studio floor shadow beneath floating drink */}
           <div
             aria-hidden="true"
-            className="studio-shadow w-36 sm:w-48 md:w-56 h-5 -mt-2 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.38)_45%,rgba(0,0,0,0)_74%)]"
+            className={`studio-shadow w-36 sm:w-48 md:w-56 h-5 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.88)_0%,rgba(0,0,0,0.38)_45%,rgba(0,0,0,0)_74%)] ${
+              isHeroCutout ? '-mt-2' : 'mt-2'
+            }`}
           />
         </div>
       </main>
@@ -316,8 +450,12 @@ function StudioLanding() {
               <p className="text-xs font-semibold text-white truncate">
                 {heroMainDrink.name}
               </p>
-              <p className="font-mono text-[11px] text-zinc-300 tabular-nums">
-                {displayMinPrice}
+              <p
+                className={`font-mono text-[11px] tabular-nums ${
+                  heroMainDrink.soldOut ? 'text-rose-300 uppercase tracking-wider' : 'text-zinc-300'
+                }`}
+              >
+                {heroMainDrink.soldOut ? 'Agotado' : heroPriceLabel}
               </p>
             </div>
 
@@ -341,11 +479,11 @@ function StudioLanding() {
           aria-label="Menú completo y pedidos de Alaska Ice"
         >
           <div
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="drawer-backdrop-enter fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setDrawerOpen(false)}
           />
 
-          <div className="relative z-10 w-full max-w-3xl max-h-[90dvh] bg-[#101216] text-[#F5F5F7] border border-white/12 rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+          <div className="drawer-panel-enter relative z-10 w-full max-w-3xl max-h-[90dvh] bg-[#101216] text-[#F5F5F7] border border-white/12 rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl">
             <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-white">
@@ -367,46 +505,170 @@ function StudioLanding() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
-              {/* Dynamic Size Filter */}
-              {allSizes.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10">
-                  <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
-                    Filtrar tamaño
-                  </span>
-                  <div
-                    className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
-                    role="group"
-                    aria-label="Filtrar por tamaño"
-                  >
-                    {['Todos', ...allSizes].map((sizeLabel) => {
-                      const active =
-                        effectiveSizeFilter.toLowerCase() === sizeLabel.toLowerCase();
-                      return (
-                        <button
-                          key={sizeLabel}
-                          type="button"
-                          onClick={() => setSizeFilter(sizeLabel)}
-                          className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
-                            active
-                              ? 'bg-white text-[#08090B]'
-                              : 'text-zinc-300 hover:text-white'
-                          }`}
-                        >
-                          {sizeLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
+            <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+              {/* Real-time search bar & Category / Subcategory / Size Filters */}
+              <div className="space-y-3 pb-4 border-b border-white/10">
+                <div className="relative">
+                  <Search
+                    className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Buscar bebida o ingrediente (ej. espresso, galleta, fresa)..."
+                    aria-label="Buscar bebidas por nombre o ingredientes"
+                    className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-white/[0.06] border border-white/12 rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35 transition-colors [&::-webkit-search-cancel-button]:appearance-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Limpiar búsqueda"
+                      className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 inline-flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-              )}
+
+                {(drawerCategories.length > 0 ||
+                  drawerSubcategories.length > 0 ||
+                  allSizes.length > 0) && (
+                  <div className="space-y-3 pt-1">
+                  {drawerCategories.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+                        Categoría
+                      </span>
+                      <div
+                        className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
+                        role="group"
+                        aria-label="Filtrar por categoría"
+                      >
+                        {['Todas', ...drawerCategories].map((catName) => {
+                          const active =
+                            effectiveCategoryFilter.toLowerCase() ===
+                            catName.toLowerCase();
+                          return (
+                            <button
+                              key={catName}
+                              type="button"
+                              onClick={() => {
+                                setCategoryFilter(catName);
+                                setSubcategoryFilter('Todas');
+                              }}
+                              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white text-[#08090B]'
+                                  : 'text-zinc-300 hover:text-white'
+                              }`}
+                            >
+                              {catName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {drawerSubcategories.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+                        Subcategoría
+                      </span>
+                      <div
+                        className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
+                        role="group"
+                        aria-label="Filtrar por subcategoría"
+                      >
+                        {['Todas', ...drawerSubcategories].map((subName) => {
+                          const active =
+                            effectiveSubcategoryFilter.toLowerCase() ===
+                            subName.toLowerCase();
+                          return (
+                            <button
+                              key={subName}
+                              type="button"
+                              onClick={() => setSubcategoryFilter(subName)}
+                              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white text-[#08090B]'
+                                  : 'text-zinc-300 hover:text-white'
+                              }`}
+                            >
+                              {subName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {allSizes.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-wider text-zinc-400">
+                        Tamaño
+                      </span>
+                      <div
+                        className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/[0.06] rounded-lg"
+                        role="group"
+                        aria-label="Filtrar por tamaño"
+                      >
+                        {['Todos', ...allSizes].map((sizeLabel) => {
+                          const active =
+                            effectiveSizeFilter.toLowerCase() ===
+                            sizeLabel.toLowerCase();
+                          return (
+                            <button
+                              key={sizeLabel}
+                              type="button"
+                              onClick={() => setSizeFilter(sizeLabel)}
+                              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer tabular-nums ${
+                                active
+                                  ? 'bg-white text-[#08090B]'
+                                  : 'text-zinc-300 hover:text-white'
+                              }`}
+                            >
+                              {sizeLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  </div>
+                )}
+              </div>
 
               {/* Drinks Ledger */}
               <div className="divide-y divide-white/10 border-b border-white/10">
                 {filteredDrawerItems.length === 0 ? (
-                  <p className="py-8 text-sm text-zinc-400 text-center">
-                    No hay bebidas disponibles en este tamaño.
-                  </p>
+                  <div className="py-8 text-center space-y-3">
+                    <p className="text-sm text-zinc-400">
+                      {normalizedSearch
+                        ? `No encontramos bebidas que coincidan con "${searchQuery.trim()}".`
+                        : 'No hay productos disponibles con este filtro.'}
+                    </p>
+                    {(normalizedSearch ||
+                      effectiveCategoryFilter !== 'Todas' ||
+                      effectiveSubcategoryFilter !== 'Todas' ||
+                      effectiveSizeFilter !== 'Todos') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setCategoryFilter('Todas');
+                          setSubcategoryFilter('Todas');
+                          setSizeFilter('Todos');
+                        }}
+                        className="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white/15 text-white rounded-lg transition-colors cursor-pointer"
+                      >
+                        Limpiar búsqueda y filtros
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   filteredDrawerItems.map((item) => {
                     const drinkImg = resolveDrinkImage(item);
@@ -420,27 +682,47 @@ function StudioLanding() {
                     return (
                       <article
                         key={item.id}
-                        className="py-5 first:pt-0 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5"
+                        className={`py-5 first:pt-0 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 ${
+                          item.soldOut ? 'opacity-75' : ''
+                        }`}
                       >
                         <button
                           type="button"
                           onClick={() => setPreviewItem(item)}
                           aria-label={`Ampliar foto de ${item.name}`}
-                          className="w-22 h-22 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-zinc-900 shrink-0 cursor-pointer"
+                          className="relative w-22 h-22 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-zinc-900 shrink-0 cursor-pointer"
                         >
                           <ResilientImage
                             src={drinkImg}
                             alt={item.name}
                             fallbackLabel={item.name}
-                            className="w-full h-full object-cover"
+                            className={`w-full h-full object-cover transition-all ${
+                              item.soldOut ? 'opacity-45 grayscale' : ''
+                            }`}
                           />
+                          {item.soldOut && (
+                            <span className="absolute inset-x-0 bottom-0 py-0.5 bg-black/80 font-mono text-[10px] uppercase tracking-wider text-rose-300 text-center">
+                              Agotado
+                            </span>
+                          )}
                         </button>
 
                         <div className="min-w-0 flex-1">
-                          <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 mb-1">
-                            {item.category}
-                          </p>
-                          <h3 className="font-display text-lg font-bold text-white">
+                          <div className="flex flex-wrap items-center gap-2 mb-1">
+                            <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                              {formatItemCategoryPath(item)}
+                            </p>
+                            {item.soldOut && (
+                              <span className="px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded">
+                                Agotado
+                              </span>
+                            )}
+                          </div>
+                          <h3
+                            className={`font-display text-lg font-bold ${
+                              item.soldOut ? 'text-zinc-400' : 'text-white'
+                            }`}
+                          >
                             {item.name}
                           </h3>
                           <p className="text-xs sm:text-sm text-zinc-400 mt-1 leading-relaxed">
@@ -453,14 +735,20 @@ function StudioLanding() {
                               const isSelected =
                                 opt.label.toLowerCase() ===
                                 activeOption.label.toLowerCase();
-                              if (drinkSizes.length === 1 || effectiveSizeFilter !== 'Todos') {
+                              if (
+                                item.soldOut ||
+                                drinkSizes.length === 1 ||
+                                effectiveSizeFilter !== 'Todos'
+                              ) {
                                 return (
                                   <span
                                     key={opt.label}
                                     className={`px-2 py-0.5 text-[11px] font-mono rounded-md tabular-nums ${
-                                      isSelected
-                                        ? 'bg-white/15 text-white'
-                                        : 'bg-white/[0.04] text-zinc-400'
+                                      item.soldOut
+                                        ? 'bg-white/[0.03] text-zinc-500'
+                                        : isSelected
+                                          ? 'bg-white/15 text-white'
+                                          : 'bg-white/[0.04] text-zinc-400'
                                     }`}
                                   >
                                     {opt.label} {formatHNL(opt.price)}
@@ -492,20 +780,34 @@ function StudioLanding() {
 
                         <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
                           <div className="text-left sm:text-right">
-                            <span className="font-display text-lg font-bold text-white tabular-nums block">
+                            <span
+                              className={`font-display text-lg font-bold tabular-nums block ${
+                                item.soldOut ? 'text-zinc-500 line-through' : 'text-white'
+                              }`}
+                            >
                               {formatHNL(displayPrice)}
                             </span>
                             <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
-                              {activeOption.label}
+                              {item.soldOut ? 'Agotado' : activeOption.label}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDirectWhatsAppOrder(item, activeOption)}
-                            className="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white hover:text-[#08090B] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            Pedir por WhatsApp
-                          </button>
+                          {item.soldOut ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="px-3.5 py-2 text-xs font-semibold bg-white/[0.04] text-zinc-500 border border-white/10 rounded-lg whitespace-nowrap cursor-not-allowed"
+                            >
+                              Agotado
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDirectWhatsAppOrder(item, activeOption)}
+                              className="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white hover:text-[#08090B] text-white rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              Pedir por WhatsApp
+                            </button>
+                          )}
                         </div>
                       </article>
                     );
@@ -711,9 +1013,16 @@ function StudioLanding() {
               </button>
             </div>
             <div className="p-5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 mb-1">
-                {previewItem.category}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                  {formatItemCategoryPath(previewItem)}
+                </p>
+                {previewItem.soldOut && (
+                  <span className="px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded">
+                    Agotado
+                  </span>
+                )}
+              </div>
               <h3 className="font-display text-xl font-bold text-white mb-2">
                 {previewItem.name}
               </h3>
@@ -742,6 +1051,8 @@ function StudioLanding() {
             role={role}
             items={activeMenuItems}
             hasCloudMenu={hasCloudMenu}
+            categories={activeCategories}
+            hasCloudCategories={hasCloudCategories}
             posts={activePosts}
             hasCloudPosts={hasCloudPosts}
             siteConfig={siteConfig}

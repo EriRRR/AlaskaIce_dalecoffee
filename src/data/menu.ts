@@ -1,4 +1,4 @@
-export type MenuCategory = 'Cafés Fríos' | 'Frappés' | 'Sodas Italianas';
+export type MenuCategory = string;
 export type DrinkSize = string;
 export type PostTag = 'Novedad' | 'Temporada' | 'Evento' | 'Promoción';
 
@@ -7,15 +7,24 @@ export interface DrinkSizeOption {
   price: number;
 }
 
+export interface MenuCategoryGroup {
+  id: string;
+  name: string;
+  subcategories: string[];
+  sortOrder: number;
+}
+
 export interface MenuItem {
   id: string;
   name: string;
   category: MenuCategory;
+  subcategory: string;
   description: string;
   price16: number;
   price20: number;
   sizes: DrinkSizeOption[];
   available: boolean;
+  soldOut: boolean;
   featured: boolean;
   highlightNote: string;
   imageUrl: string;
@@ -27,6 +36,7 @@ export interface SiteConfig {
   heroTitle: string;
   heroSubtitle: string;
   heroImage: string;
+  heroProductId: string;
   specialtiesKicker: string;
   specialtiesTitle: string;
   specialtiesSubtitle: string;
@@ -76,10 +86,32 @@ export interface StaffMember {
   active: boolean;
 }
 
-export const MENU_CATEGORIES: MenuCategory[] = [
+export type OrderSource = 'whatsapp' | 'barra';
+
+export interface OrderEvent {
+  id: string;
+  itemId: string;
+  itemName: string;
+  sizeLabel: string;
+  price: number;
+  source: OrderSource;
+  dayKey: string;
+  createdAtMs: number;
+}
+
+export const LEGACY_BEBIDAS_SUBCATEGORIES: string[] = [
   'Cafés Fríos',
   'Frappés',
   'Sodas Italianas',
+];
+
+export const INITIAL_CATEGORY_SEED: MenuCategoryGroup[] = [
+  {
+    id: 'bebidas',
+    name: 'Bebidas',
+    subcategories: [...LEGACY_BEBIDAS_SUBCATEGORIES],
+    sortOrder: 1,
+  },
 ];
 
 export const DEFAULT_SIZE_SUGGESTIONS: string[] = [
@@ -140,6 +172,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroSubtitle:
     'Cafés fríos con carácter, frappés cremosos de galleta y sodas italianas con perlas explosivas.',
   heroImage: '/assets/aistudio/alaska-iced-latte-cutout.webp',
+  heroProductId: 'alaska-iced-latte',
   specialtiesKicker: 'Lo más pedido en barra',
   specialtiesTitle: 'Tres bebidas que definen nuestra barra fría',
   specialtiesSubtitle:
@@ -175,7 +208,8 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
   {
     id: 'alaska-iced-latte',
     name: 'Alaska Iced Latte',
-    category: 'Cafés Fríos',
+    category: 'Bebidas',
+    subcategory: 'Cafés Fríos',
     description:
       'Doble carga de espresso arábica sobre hielo cristalino, leche cremosa y un toque sutil de caramelo tostado.',
     price16: 85,
@@ -185,6 +219,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       { label: '20 oz', price: 105 },
     ],
     available: true,
+    soldOut: false,
     featured: true,
     highlightNote: 'Favorito de la barra',
     imageUrl: '/assets/aistudio/alaska-iced-latte.webp',
@@ -193,7 +228,8 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
   {
     id: 'frappe-oreo-mocha',
     name: 'Frappé Cookies & Mocha',
-    category: 'Frappés',
+    category: 'Bebidas',
+    subcategory: 'Frappés',
     description:
       'Base helada de espresso y cacao oscuro, jarabe de chocolate en vaso, crema batida y trozos crujientes de galleta.',
     price16: 110,
@@ -203,6 +239,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       { label: '20 oz', price: 130 },
     ],
     available: true,
+    soldOut: false,
     featured: true,
     highlightNote: 'Textura cremosa',
     imageUrl: '/assets/aistudio/frappe-cookies-mocha.webp',
@@ -211,7 +248,8 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
   {
     id: 'soda-italiana-perlas',
     name: 'Soda Italiana con Perlas Explosivas',
-    category: 'Sodas Italianas',
+    category: 'Bebidas',
+    subcategory: 'Sodas Italianas',
     description:
       'Agua mineral gasificada con concentrado natural de fresa silvestre y doble porción de perlas explosivas de fresa y mango.',
     price16: 95,
@@ -221,6 +259,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
       { label: '20 oz', price: 115 },
     ],
     available: true,
+    soldOut: false,
     featured: true,
     highlightNote: 'Sin cafeína / Refrescante',
     imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
@@ -310,6 +349,77 @@ export function getAllUniqueSizes(items: MenuItem[]): string[] {
   return ordered;
 }
 
+export function normalizeItemCategory(
+  rawCategory: string,
+  rawSubcategory?: string
+): { category: string; subcategory: string } {
+  const cat = rawCategory.trim();
+  const sub = (rawSubcategory ?? '').trim();
+
+  if (sub.length > 0) {
+    return { category: cat || 'Bebidas', subcategory: sub };
+  }
+
+  const matchedLegacy = LEGACY_BEBIDAS_SUBCATEGORIES.find(
+    (entry) => entry.toLowerCase() === cat.toLowerCase()
+  );
+  if (matchedLegacy) {
+    return { category: 'Bebidas', subcategory: matchedLegacy };
+  }
+
+  return { category: cat || 'Bebidas', subcategory: '' };
+}
+
+export function formatItemCategoryPath(
+  item: Pick<MenuItem, 'category' | 'subcategory'>
+): string {
+  return item.subcategory ? `${item.category} / ${item.subcategory}` : item.category;
+}
+
+export function mergeCategoriesWithItems(
+  categories: MenuCategoryGroup[],
+  items: MenuItem[]
+): MenuCategoryGroup[] {
+  const byKey = new Map<string, MenuCategoryGroup>();
+
+  for (const cat of categories) {
+    const cleanName = cat.name.trim();
+    if (!cleanName) continue;
+    const key = cleanName.toLowerCase();
+    byKey.set(key, {
+      id: cat.id,
+      name: cleanName,
+      subcategories: [...cat.subcategories],
+      sortOrder: cat.sortOrder,
+    });
+  }
+
+  for (const item of items) {
+    const { category, subcategory } = normalizeItemCategory(item.category, item.subcategory);
+    const key = category.toLowerCase();
+    let group = byKey.get(key);
+    if (!group) {
+      group = {
+        id: `auto-${key.replace(/[^a-z0-9]+/g, '-')}`,
+        name: category,
+        subcategories: [],
+        sortOrder: byKey.size + 10,
+      };
+      byKey.set(key, group);
+    }
+    if (
+      subcategory &&
+      !group.subcategories.some((s) => s.toLowerCase() === subcategory.toLowerCase())
+    ) {
+      group.subcategories.push(subcategory);
+    }
+  }
+
+  return Array.from(byKey.values()).sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+  );
+}
+
 const SEED_IMAGE_BY_ID: Record<string, string> = Object.fromEntries(
   INITIAL_MENU_SEED.filter((item) => Boolean(item.imageUrl)).map((item) => [
     item.id,
@@ -317,10 +427,11 @@ const SEED_IMAGE_BY_ID: Record<string, string> = Object.fromEntries(
   ])
 );
 
-const CATEGORY_FALLBACK_IMAGE: Record<MenuCategory, string> = {
+const CATEGORY_FALLBACK_IMAGE: Record<string, string> = {
   'Cafés Fríos': '/assets/aistudio/alaska-iced-latte.webp',
   Frappés: '/assets/aistudio/frappe-cookies-mocha.webp',
   'Sodas Italianas': '/assets/aistudio/soda-italiana-perlas.webp',
+  Bebidas: '/assets/aistudio/alaska-iced-latte.webp',
 };
 
 export function resolveOptimizedImage(src: string): string {
@@ -331,5 +442,22 @@ export function resolveDrinkImage(item: MenuItem): string {
   if (item.imageUrl && item.imageUrl.trim().length > 0) {
     return resolveOptimizedImage(item.imageUrl);
   }
-  return SEED_IMAGE_BY_ID[item.id] ?? CATEGORY_FALLBACK_IMAGE[item.category];
+  return (
+    SEED_IMAGE_BY_ID[item.id] ??
+    CATEGORY_FALLBACK_IMAGE[item.subcategory] ??
+    CATEGORY_FALLBACK_IMAGE[item.category] ??
+    '/assets/aistudio/alaska-iced-latte.webp'
+  );
+}
+
+export function resolveHeroProductImage(item: MenuItem): string {
+  const drinkImg = resolveDrinkImage(item);
+  if (
+    item.id === 'alaska-iced-latte' &&
+    (drinkImg === '/assets/aistudio/alaska-iced-latte.webp' ||
+      drinkImg === '/assets/aistudio/image_c4be6e7e.png')
+  ) {
+    return '/assets/aistudio/alaska-iced-latte-cutout.webp';
+  }
+  return drinkImg;
 }

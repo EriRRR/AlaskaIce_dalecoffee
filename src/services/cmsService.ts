@@ -13,15 +13,20 @@ import {
 import {
   DEFAULT_SITE_CONFIG,
   DrinkSizeOption,
+  INITIAL_CATEGORY_SEED,
   INITIAL_MENU_SEED,
   INITIAL_POSTS_SEED,
   MediaAsset,
   MenuCategory,
+  MenuCategoryGroup,
   MenuItem,
+  OrderEvent,
+  OrderSource,
   PostItem,
   PostTag,
   SiteConfig,
   StaffMember,
+  normalizeItemCategory,
 } from '../data/menu';
 import {
   OperationType,
@@ -38,9 +43,11 @@ export interface StaffStatus {
 export interface MenuItemInput {
   name: string;
   category: MenuCategory;
+  subcategory: string;
   description: string;
   sizes: DrinkSizeOption[];
   available: boolean;
+  soldOut: boolean;
   featured: boolean;
   highlightNote: string;
   imageUrl: string;
@@ -134,6 +141,7 @@ export function subscribeToSiteConfig(
           heroTitle: String(d.heroTitle ?? DEFAULT_SITE_CONFIG.heroTitle),
           heroSubtitle: String(d.heroSubtitle ?? DEFAULT_SITE_CONFIG.heroSubtitle),
           heroImage: String(d.heroImage ?? DEFAULT_SITE_CONFIG.heroImage),
+          heroProductId: String(d.heroProductId ?? DEFAULT_SITE_CONFIG.heroProductId),
           specialtiesKicker: String(d.specialtiesKicker ?? DEFAULT_SITE_CONFIG.specialtiesKicker),
           specialtiesTitle: String(d.specialtiesTitle ?? DEFAULT_SITE_CONFIG.specialtiesTitle),
           specialtiesSubtitle: String(
@@ -187,6 +195,11 @@ export async function saveSiteConfig(
     heroTitle: input.heroTitle.trim().slice(0, 120) || DEFAULT_SITE_CONFIG.heroTitle,
     heroSubtitle: input.heroSubtitle.trim().slice(0, 320) || DEFAULT_SITE_CONFIG.heroSubtitle,
     heroImage: validateImageUrlOrEmpty(input.heroImage) || DEFAULT_SITE_CONFIG.heroImage,
+    heroProductId:
+      input.heroProductId
+        .trim()
+        .replace(/[^a-zA-Z0-9_\-]/g, '')
+        .slice(0, 128) || DEFAULT_SITE_CONFIG.heroProductId,
     specialtiesKicker:
       input.specialtiesKicker.trim().slice(0, 80) || DEFAULT_SITE_CONFIG.specialtiesKicker,
     specialtiesTitle:
@@ -290,15 +303,21 @@ export function subscribeToMenu(
         .map((d) => {
           const data = d.data();
           const sizes = parseStoredSizes(data);
+          const normalizedCat = normalizeItemCategory(
+            String(data.category ?? ''),
+            typeof data.subcategory === 'string' ? data.subcategory : ''
+          );
           return {
             id: d.id,
             name: String(data.name ?? ''),
-            category: data.category as MenuCategory,
+            category: normalizedCat.category,
+            subcategory: normalizedCat.subcategory,
             description: String(data.description ?? ''),
             price16: Number(data.price16 ?? sizes[0].price),
             price20: Number(data.price20 ?? sizes[1]?.price ?? sizes[0].price),
             sizes,
             available: Boolean(data.available),
+            soldOut: Boolean(data.soldOut),
             featured: Boolean(data.featured),
             highlightNote: String(data.highlightNote ?? ''),
             imageUrl: String(data.imageUrl ?? ''),
@@ -321,11 +340,13 @@ export function subscribeToMenu(
 interface SanitizedMenuPayload {
   name: string;
   category: MenuCategory;
+  subcategory: string;
   description: string;
   price16: number;
   price20: number;
   sizes: DrinkSizeOption[];
   available: boolean;
+  soldOut: boolean;
   featured: boolean;
   highlightNote: string;
   imageUrl: string;
@@ -334,12 +355,17 @@ interface SanitizedMenuPayload {
 
 function sanitizeMenuInput(input: MenuItemInput): SanitizedMenuPayload {
   const name = input.name.trim().slice(0, 80);
+  const category = input.category.trim().slice(0, 60);
+  const subcategory = input.subcategory.trim().slice(0, 60);
   const description = input.description.trim().slice(0, 240);
   const highlightNote = input.highlightNote.trim().slice(0, 60);
   const imageUrl = validateImageUrlOrEmpty(input.imageUrl);
   const sortOrder = Math.min(999, Math.max(0, Math.round(Number(input.sortOrder) || 0)));
 
   if (name.length < 2) throw new Error('El nombre debe tener al menos 2 caracteres.');
+  if (category.length < 2) {
+    throw new Error('Selecciona o crea una categoría principal (mín. 2 caracteres).');
+  }
   if (description.length < 4) {
     throw new Error('La descripción debe tener al menos 4 caracteres.');
   }
@@ -369,12 +395,14 @@ function sanitizeMenuInput(input: MenuItemInput): SanitizedMenuPayload {
 
   return {
     name,
-    category: input.category,
+    category,
+    subcategory,
     description,
     price16,
     price20,
     sizes: cleanSizes,
     available: Boolean(input.available),
+    soldOut: Boolean(input.soldOut),
     featured: Boolean(input.featured),
     highlightNote,
     imageUrl,
@@ -415,6 +443,22 @@ export async function updateMenuItem(
   }
 }
 
+export async function toggleMenuItemSoldOut(
+  id: string,
+  soldOut: boolean,
+  uid: string
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'menuItems', id), {
+      soldOut: Boolean(soldOut),
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `menuItems/${id}`);
+  }
+}
+
 export async function deleteMenuItem(id: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'menuItems', id));
@@ -430,11 +474,13 @@ export async function seedInitialMenu(uid: string): Promise<void> {
       batch.set(doc(db, 'menuItems', item.id), {
         name: item.name,
         category: item.category,
+        subcategory: item.subcategory,
         description: item.description,
         price16: item.price16,
         price20: item.price20,
         sizes: item.sizes,
         available: item.available,
+        soldOut: item.soldOut,
         featured: item.featured,
         highlightNote: item.highlightNote,
         imageUrl: item.imageUrl,
@@ -466,11 +512,13 @@ export async function resetMenuToBaseSeed(
       batch.set(doc(db, 'menuItems', item.id), {
         name: item.name,
         category: item.category,
+        subcategory: item.subcategory,
         description: item.description,
         price16: item.price16,
         price20: item.price20,
         sizes: item.sizes,
         available: item.available,
+        soldOut: item.soldOut,
         featured: item.featured,
         highlightNote: item.highlightNote,
         imageUrl: item.imageUrl,
@@ -483,6 +531,142 @@ export async function resetMenuToBaseSeed(
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'menuItems');
+  }
+}
+
+/* ---------------- CATEGORIES & SUBCATEGORIES ---------------- */
+
+function sanitizeCategoryPayload(
+  nameRaw: string,
+  subcategoriesRaw: string[],
+  sortOrderRaw: number
+): { name: string; subcategories: string[]; sortOrder: number } {
+  const name = nameRaw.trim().slice(0, 60);
+  if (name.length < 2) {
+    throw new Error('El nombre de la categoría debe tener al menos 2 caracteres.');
+  }
+
+  const seen = new Set<string>();
+  const subcategories: string[] = [];
+  for (const sub of subcategoriesRaw.slice(0, 25)) {
+    const clean = sub.trim().slice(0, 60);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      subcategories.push(clean);
+    }
+  }
+
+  const sortOrder = Math.min(999, Math.max(0, Math.round(Number(sortOrderRaw) || 0)));
+  return { name, subcategories, sortOrder };
+}
+
+export function subscribeToCategories(
+  onData: (categories: MenuCategoryGroup[], fromCloud: boolean) => void,
+  onError: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    collection(db, 'menuCategories'),
+    (snapshot) => {
+      if (snapshot.empty) {
+        onData([], false);
+        return;
+      }
+      const list: MenuCategoryGroup[] = snapshot.docs
+        .map((d) => {
+          const data = d.data();
+          const subs = Array.isArray(data.subcategories)
+            ? data.subcategories
+                .map((s) => String(s ?? '').trim().slice(0, 60))
+                .filter((s) => s.length > 0)
+                .slice(0, 25)
+            : [];
+          return {
+            id: d.id,
+            name: String(data.name ?? '').trim(),
+            subcategories: subs,
+            sortOrder: Number(data.sortOrder ?? 99),
+          };
+        })
+        .filter((cat) => cat.name.length > 0)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      onData(list, true);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, 'menuCategories');
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function seedInitialCategories(uid: string): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    for (const cat of INITIAL_CATEGORY_SEED) {
+      batch.set(doc(db, 'menuCategories', cat.id), {
+        name: cat.name,
+        subcategories: cat.subcategories,
+        sortOrder: cat.sortOrder,
+        updatedBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'menuCategories');
+  }
+}
+
+export async function createMenuCategory(
+  name: string,
+  subcategories: string[],
+  sortOrder: number,
+  uid: string
+): Promise<string> {
+  const clean = sanitizeCategoryPayload(name, subcategories, sortOrder);
+  const id = slugifyId(clean.name, 'cat');
+  try {
+    await setDoc(doc(db, 'menuCategories', id), {
+      ...clean,
+      updatedBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `menuCategories/${id}`);
+  }
+}
+
+export async function updateMenuCategory(
+  id: string,
+  name: string,
+  subcategories: string[],
+  sortOrder: number,
+  uid: string
+): Promise<void> {
+  const clean = sanitizeCategoryPayload(name, subcategories, sortOrder);
+  try {
+    await updateDoc(doc(db, 'menuCategories', id), {
+      ...clean,
+      updatedBy: uid,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `menuCategories/${id}`);
+  }
+}
+
+export async function deleteMenuCategory(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'menuCategories', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `menuCategories/${id}`);
   }
 }
 
@@ -747,5 +931,113 @@ export async function removeStaffMember(id: string): Promise<void> {
     await deleteDoc(doc(db, 'staff', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `staff/${id}`);
+  }
+}
+
+/* ---------------- ORDER EVENTS & WEEKLY ANALYTICS ---------------- */
+
+export function formatLocalDayKey(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export async function recordOrderEvent(params: {
+  itemId: string;
+  itemName: string;
+  sizeLabel: string;
+  price: number;
+  source: OrderSource;
+}): Promise<string> {
+  const cleanItemId =
+    params.itemId
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-]/g, '')
+      .slice(0, 128) || 'bebida';
+  const cleanName = params.itemName.trim().slice(0, 80);
+  const cleanSize = params.sizeLabel.trim().slice(0, 30) || '16 oz';
+  const cleanPrice = Math.min(2000, Math.max(1, Math.round(Number(params.price) || 85)));
+  const dayKey = formatLocalDayKey(new Date());
+  const eventId = slugifyId(cleanItemId, 'ord');
+
+  if (cleanName.length < 2) {
+    throw new Error('Nombre de producto inválido para registrar pedido.');
+  }
+
+  try {
+    await setDoc(doc(db, 'orderEvents', eventId), {
+      itemId: cleanItemId,
+      itemName: cleanName,
+      sizeLabel: cleanSize,
+      price: cleanPrice,
+      source: params.source,
+      dayKey,
+      createdAt: serverTimestamp(),
+    });
+    return eventId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `orderEvents/${eventId}`);
+  }
+}
+
+export function subscribeToOrderEvents(
+  onData: (events: OrderEvent[]) => void,
+  onError: (err: Error) => void
+): () => void {
+  return onSnapshot(
+    collection(db, 'orderEvents'),
+    (snapshot) => {
+      const list: OrderEvent[] = snapshot.docs
+        .map((d) => {
+          const data = d.data();
+          const created = data.createdAt;
+          const createdAtMs =
+            created && typeof created.toMillis === 'function'
+              ? created.toMillis()
+              : Date.now();
+          return {
+            id: d.id,
+            itemId: String(data.itemId ?? ''),
+            itemName: String(data.itemName ?? ''),
+            sizeLabel: String(data.sizeLabel ?? ''),
+            price: Number(data.price ?? 0),
+            source: (data.source === 'barra' ? 'barra' : 'whatsapp') as OrderSource,
+            dayKey: String(data.dayKey ?? ''),
+            createdAtMs,
+          };
+        })
+        .filter((e) => e.itemName.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.dayKey))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onData(list);
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, 'orderEvents');
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
+}
+
+export async function deleteOrderEvent(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'orderEvents', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `orderEvents/${id}`);
+  }
+}
+
+export async function clearOrderEvents(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    for (const id of ids.slice(0, 400)) {
+      batch.delete(doc(db, 'orderEvents', id));
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'orderEvents');
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   MenuItem,
   formatHNL,
+  formatItemCategoryPath,
   getDrinkSizes,
   getPriceForSize,
   resolveDrinkImage,
@@ -81,7 +82,9 @@ export function SpecialtyShowcase({ items }: SpecialtyShowcaseProps) {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--ink-muted)] mb-2">
-              <span className="uppercase tracking-wider">{item.category}</span>
+              <span className="uppercase tracking-wider">
+                {formatItemCategoryPath(item)}
+              </span>
               {item.highlightNote && (
                 <span className="text-[var(--accent-cobalt)] font-sans font-medium">
                   {item.highlightNote}

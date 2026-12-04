@@ -9,6 +9,7 @@
         "heroTitle": { "type": "string", "minLength": 4, "maxLength": 120 },
         "heroSubtitle": { "type": "string", "minLength": 4, "maxLength": 320 },
         "heroImage": { "type": "string", "minLength": 1, "maxLength": 400000 },
+        "heroProductId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "specialtiesKicker": { "type": "string", "minLength": 2, "maxLength": 80 },
         "specialtiesTitle": { "type": "string", "minLength": 4, "maxLength": 120 },
         "specialtiesSubtitle": { "type": "string", "minLength": 4, "maxLength": 240 },
@@ -67,16 +68,18 @@
     },
     "MenuItem": {
       "title": "MenuItem",
-      "description": "Bebida del menú de Alaska Ice Dale Coffee editable por el equipo.",
+      "description": "Bebida o producto del menú de Alaska Ice Dale Coffee editable por el equipo.",
       "type": "object",
       "properties": {
         "name": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "category": { "type": "string", "enum": ["Cafés Fríos", "Frappés", "Sodas Italianas"] },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "subcategory": { "type": "string", "maxLength": 60 },
         "description": { "type": "string", "minLength": 4, "maxLength": 240 },
         "price16": { "type": "number" },
         "price20": { "type": "number" },
         "sizes": { "type": "array", "description": "Lista de tamaños y precios disponibles para esta bebida." },
         "available": { "type": "boolean" },
+        "soldOut": { "type": "boolean" },
         "featured": { "type": "boolean" },
         "highlightNote": { "type": "string", "maxLength": 60 },
         "imageUrl": { "type": "string", "maxLength": 400000 },
@@ -95,6 +98,27 @@
         "featured",
         "highlightNote",
         "imageUrl",
+        "sortOrder",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MenuCategoryDoc": {
+      "title": "MenuCategoryDoc",
+      "description": "Categoría principal del menú y su lista de subcategorías editables.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "subcategories": { "type": "array", "description": "Lista de subcategorías dentro de esta categoría." },
+        "sortOrder": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "subcategories",
         "sortOrder",
         "updatedBy",
         "createdAt",
@@ -154,6 +178,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "name", "role", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "OrderEvent": {
+      "title": "OrderEvent",
+      "description": "Registro de pedido iniciado por WhatsApp o barra para métricas semanales.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sizeLabel": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "price": { "type": "number" },
+        "source": { "type": "string", "enum": ["whatsapp", "barra"] },
+        "dayKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemName", "sizeLabel", "price", "source", "dayKey", "createdAt"]
     }
   },
   "firestore": {
@@ -163,7 +202,11 @@
     },
     "/menuItems/{itemId}": {
       "schema": { "$ref": "#/entities/MenuItem" },
-      "description": "Catálogo de bebidas editable por el personal autorizado."
+      "description": "Catálogo de bebidas y productos editable por el personal autorizado."
+    },
+    "/menuCategories/{catId}": {
+      "schema": { "$ref": "#/entities/MenuCategoryDoc" },
+      "description": "Categorías principales y subcategorías del menú administradas por el equipo."
     },
     "/posts/{postId}": {
       "schema": { "$ref": "#/entities/PostItem" },
@@ -176,6 +219,10 @@
     "/staff/{staffId}": {
       "schema": { "$ref": "#/entities/StaffMember" },
       "description": "Lista blanca de empleados autorizados administrada únicamente por el dueño."
+    },
+    "/orderEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/OrderEvent" },
+      "description": "Eventos reales de pedidos semanales para análisis en el panel de vendedor."
     }
   }
 }

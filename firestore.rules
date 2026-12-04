@@ -67,7 +67,7 @@ service cloud.firestore {
           'updatedBy', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImage',
+          'heroKicker', 'heroTitle', 'heroSubtitle', 'heroImage', 'heroProductId',
           'specialtiesKicker', 'specialtiesTitle', 'specialtiesSubtitle',
           'storyKicker', 'storyTitle', 'storyImage',
           'pillar1Title', 'pillar1Body', 'pillar2Title', 'pillar2Body', 'pillar3Title', 'pillar3Body',
@@ -79,6 +79,7 @@ service cloud.firestore {
         && data.heroTitle is string && data.heroTitle.size() >= 4 && data.heroTitle.size() <= 120
         && data.heroSubtitle is string && data.heroSubtitle.size() >= 4 && data.heroSubtitle.size() <= 320
         && isValidImageRef(data.heroImage) && data.heroImage.size() > 0
+        && (!('heroProductId' in data) || isValidId(data.heroProductId))
         && data.specialtiesKicker is string && data.specialtiesKicker.size() >= 2 && data.specialtiesKicker.size() <= 80
         && data.specialtiesTitle is string && data.specialtiesTitle.size() >= 4 && data.specialtiesTitle.size() <= 120
         && data.specialtiesSubtitle is string && data.specialtiesSubtitle.size() >= 4 && data.specialtiesSubtitle.size() <= 240
@@ -113,12 +114,13 @@ service cloud.firestore {
           'updatedBy', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'name', 'category', 'description', 'price16', 'price20', 'sizes',
-          'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
+          'name', 'category', 'subcategory', 'description', 'price16', 'price20', 'sizes',
+          'available', 'soldOut', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
           'updatedBy', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
-        && data.category is string && data.category in ['Cafés Fríos', 'Frappés', 'Sodas Italianas']
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 60))
         && data.description is string && data.description.size() >= 4 && data.description.size() <= 240
         && data.price16 is number && data.price16 > 0 && data.price16 <= 2000
         && data.price20 is number && data.price20 > 0 && data.price20 <= 2000
@@ -137,9 +139,31 @@ service cloud.firestore {
           && data.sizes[0].price <= 2000
         ))
         && data.available is bool
+        && (!('soldOut' in data) || data.soldOut is bool)
         && data.featured is bool
         && data.highlightNote is string && data.highlightNote.size() <= 60
         && isValidImageRef(data.imageUrl)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuCategory(data) {
+      return data.keys().hasAll([
+          'name', 'subcategories', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'subcategories', 'sortOrder', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.subcategories is list
+        && data.subcategories.size() <= 25
+        && (data.subcategories.size() == 0 || (
+          data.subcategories[0] is string
+          && data.subcategories[0].size() >= 1
+          && data.subcategories[0].size() <= 60
+        ))
         && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 999
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.createdAt is timestamp
@@ -188,6 +212,18 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOrderEvent(data) {
+      return data.keys().hasAll(['itemId', 'itemName', 'sizeLabel', 'price', 'source', 'dayKey', 'createdAt'])
+        && data.keys().hasOnly(['itemId', 'itemName', 'sizeLabel', 'price', 'source', 'dayKey', 'createdAt'])
+        && isValidId(data.itemId)
+        && data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 80
+        && data.sizeLabel is string && data.sizeLabel.size() >= 1 && data.sizeLabel.size() <= 30
+        && data.price is number && data.price > 0 && data.price <= 2000
+        && data.source is string && (data.source == 'whatsapp' || (data.source == 'barra' && isStaff()))
+        && data.dayKey is string && data.dayKey.size() == 10 && data.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.createdAt is timestamp;
+    }
+
     // Site Config (singleton main doc)
     match /siteConfig/{configId} {
       allow get: if configId == 'main';
@@ -214,12 +250,35 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'category', 'description', 'price16', 'price20', 'sizes',
-          'available', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
+          'name', 'category', 'subcategory', 'description', 'price16', 'price20', 'sizes',
+          'available', 'soldOut', 'featured', 'highlightNote', 'imageUrl', 'sortOrder',
           'updatedBy', 'updatedAt'
         ]);
 
       allow delete: if isStaff() && isValidId(itemId);
+    }
+
+    // Public Menu Categories & Subcategories
+    match /menuCategories/{catId} {
+      allow get: if isValidId(catId);
+      allow list: if true;
+
+      allow create: if isStaff()
+        && isValidId(catId)
+        && isValidMenuCategory(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(catId)
+        && isValidMenuCategory(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'subcategories', 'sortOrder', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isStaff() && isValidId(catId);
     }
 
     // Public Posts / News
@@ -282,6 +341,19 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'active', 'updatedAt']);
 
       allow delete: if isOwner() && isValidId(staffId);
+    }
+
+    // Order Events (Public WhatsApp click tracking + Staff counter logs; staff-only reads)
+    match /orderEvents/{eventId} {
+      allow get: if isStaff() && isValidId(eventId);
+      allow list: if isStaff();
+
+      allow create: if isValidId(eventId)
+        && isValidOrderEvent(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isStaff() && isValidId(eventId);
     }
 
     // Connection check document
