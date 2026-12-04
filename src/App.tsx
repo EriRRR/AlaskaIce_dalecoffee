@@ -520,7 +520,7 @@ function StudioLanding() {
             <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-lg sm:text-xl font-bold text-white">
-                  Menú de barra en lempiras
+                  Menú
                 </h2>
                 {siteConfig.showHours && (
                   <p className="font-mono text-xs text-zinc-400 mt-0.5">
@@ -559,7 +559,7 @@ function StudioLanding() {
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar bebida o ingrediente (ej. espresso, galleta, fresa)..."
+                    placeholder="Buscar bebida o ingrediente..."
                     aria-label="Buscar bebidas por nombre o ingredientes"
                     className="w-full pl-10 pr-10 py-2.5 text-xs sm:text-sm bg-white/[0.06] border border-white/12 rounded-xl text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35 transition-colors [&::-webkit-search-cancel-button]:appearance-none"
                   />
@@ -874,7 +874,7 @@ function StudioLanding() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-white/10">
                 <div className="space-y-3">
                   <h3 className="font-display text-base font-bold text-white">
-                    Visítanos en barra
+                    Ubicación y horario
                   </h3>
                   {siteConfig.locationLabel && (
                     <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
@@ -976,7 +976,7 @@ function StudioLanding() {
                   ) : (
                     <form onSubmit={handleContactSubmit} className="space-y-3">
                       <h3 className="font-display text-base font-bold text-white">
-                        Consulta directa por WhatsApp
+                        Escríbenos por WhatsApp
                       </h3>
                       <input
                         type="text"
@@ -989,7 +989,7 @@ function StudioLanding() {
                         rows={2}
                         value={contactMessage}
                         onChange={(e) => setContactMessage(e.target.value)}
-                        placeholder="Consulta sobre bebidas o eventos..."
+                        placeholder="¿Qué te gustaría pedir o consultar?"
                         className="w-full px-3 py-2 text-xs bg-white/[0.06] border border-white/12 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/40 resize-none"
                       />
                       {contactError && (
@@ -1017,7 +1017,7 @@ function StudioLanding() {
                     onClick={openSellerPanel}
                     className="hover:text-zinc-200 transition-colors cursor-pointer"
                   >
-                    {role.isStaff ? 'Panel CMS' : 'Acceso equipo'}
+                    {role.isStaff ? 'Administrar' : 'Equipo'}
                   </button>
                 </div>
               </div>

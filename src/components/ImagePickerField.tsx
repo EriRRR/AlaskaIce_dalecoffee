@@ -104,10 +104,10 @@ export function ImagePickerField({
             type="button"
             disabled={processing}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[var(--accent-cobalt)] hover:bg-[var(--surface-subtle)] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-blue-400 hover:bg-white/10 rounded-md transition-colors cursor-pointer disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{processing ? 'Optimizando...' : 'Subir y optimizar'}</span>
+            <span>{processing ? 'Optimizando...' : 'Subir foto'}</span>
           </button>
         </div>
       </div>
@@ -182,22 +182,22 @@ export function ImagePickerField({
           }}
           placeholder={
             value.startsWith('data:image/')
-              ? 'Foto optimizada en WebP lista (o pega otra URL https://)'
-              : 'O pega una URL https:// de imagen (se optimizará automáticamente)...'
+              ? 'Foto optimizada lista (o pega otra URL https://)'
+              : 'O pega una URL https:// de imagen...'
           }
-          className="flex-1 px-3 py-2 text-xs bg-white border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent-cobalt)]"
+          className="flex-1 px-3 py-2 text-xs bg-[#1A1E26] border border-white/12 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-400"
         />
       </div>
 
       {optimizationNote && (
-        <p className="flex items-center gap-1.5 text-xs text-emerald-800 font-medium">
+        <p className="flex items-center gap-1.5 text-xs text-emerald-300 font-medium">
           <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>{optimizationNote}</span>
         </p>
       )}
 
       {uploadError && (
-        <p className="text-xs text-rose-700 font-medium">{uploadError}</p>
+        <p className="text-xs text-rose-300 font-medium">{uploadError}</p>
       )}
     </div>
   );

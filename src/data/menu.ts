@@ -170,35 +170,28 @@ export const PRESET_GALLERY: Array<{ id: string; title: string; src: string }> =
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   heroKicker: 'Alaska Ice / Dale Coffee',
   heroTitle: 'Alaska Ice',
-  heroSubtitle:
-    'Cafés fríos con carácter, frappés cremosos de galleta y sodas italianas con perlas explosivas.',
+  heroSubtitle: 'Cafés fríos, frappés y sodas con perlas explosivas.',
   heroImage: '/assets/aistudio/alaska-iced-latte-cutout.webp',
   heroProductId: 'alaska-iced-latte',
-  specialtiesKicker: 'Lo más pedido en barra',
-  specialtiesTitle: 'Tres bebidas que definen nuestra barra fría',
-  specialtiesSubtitle:
-    'Elige el tamaño disponible para ver el precio exacto en lempiras antes de visitarnos.',
-  storyKicker: 'Nuestro emprendimiento',
-  storyTitle: 'Nacimos combinando café hondureño con el frío que despierta',
+  specialtiesKicker: 'Barra fría',
+  specialtiesTitle: 'Favoritos de la casa',
+  specialtiesSubtitle: 'Precios en lempiras según tamaño.',
+  storyKicker: 'Sobre nosotros',
+  storyTitle: 'Café hondureño frío al instante',
   storyImage: '/assets/aistudio/alaska-ice-letrero.webp',
-  pillar1Title: 'Café de altura preparado al instante',
-  pillar1Body:
-    'Usamos tueste medio de origen hondureño, extraído al momento y servido sobre hielo denso para conservar el cuerpo dulce del espresso sin que se agüe.',
-  pillar2Title: 'Perlas explosivas y mezclas reales',
-  pillar2Body:
-    'Nuestras sodas italianas llevan concentrados frutales con perlas que estallan en boca, y cada frappé se bate con galleta troceada y crema fresca.',
-  pillar3Title: 'Un espacio cercano, sin poses',
-  pillar3Body:
-    'Alaska Ice Dale Coffee nació para compartir buenas bebidas frías a precio justo, con un ambiente directo donde siempre eres bienvenido.',
+  pillar1Title: 'Espresso recién molido',
+  pillar1Body: 'Tueste medio hondureño servido sobre hielo denso.',
+  pillar2Title: 'Sodas con perlas explosivas',
+  pillar2Body: 'Fruta concentrada, agua mineral y perlas de sabores.',
+  pillar3Title: 'Hecho en barra',
+  pillar3Body: 'Bebidas frías preparadas al momento.',
   visitKicker: 'Visítanos',
-  visitTitle: 'Pasa por tu vaso o cotiza tu evento',
-  visitSubtitle:
-    'Te esperamos todos los días en nuestra barra. También llevamos Alaska Ice a celebraciones, cumpleaños y reuniones de oficina.',
-  locationLabel: 'Tegucigalpa, HN',
-  address: 'Boulevard Morazán, Plaza Glacial, Local 4, Tegucigalpa, Honduras',
-  addressReference: 'Referencia: Frente a la rotonda principal, con área de estacionamiento.',
-  mapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Boulevard+Morazan+Tegucigalpa+Honduras',
+  visitTitle: 'Pasa por tu bebida',
+  visitSubtitle: 'Atendemos todos los días en barra y pedidos para llevar.',
+  locationLabel: 'Monjarás, HN',
+  address: 'Barrio El Centro, Monjarás, Choluteca, Honduras',
+  addressReference: '',
+  mapsUrl: '',
   hours: '09:00 — 21:00',
   showHours: true,
   whatsapp: '+504 9800-4520',
@@ -211,8 +204,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     name: 'Alaska Iced Latte',
     category: 'Bebidas',
     subcategory: 'Cafés Fríos',
-    description:
-      'Doble carga de espresso arábica sobre hielo cristalino, leche cremosa y un toque sutil de caramelo tostado.',
+    description: 'Doble espresso, leche fría, hielo y caramelo tostado.',
     price16: 85,
     price20: 105,
     sizes: [
@@ -222,7 +214,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     soldOut: false,
     featured: true,
-    highlightNote: 'Favorito de la barra',
+    highlightNote: 'Más pedido',
     imageUrl: '/assets/aistudio/alaska-iced-latte.webp',
     sortOrder: 1,
   },
@@ -231,8 +223,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     name: 'Frappé Cookies & Mocha',
     category: 'Bebidas',
     subcategory: 'Frappés',
-    description:
-      'Base helada de espresso y cacao oscuro, jarabe de chocolate en vaso, crema batida y trozos crujientes de galleta.',
+    description: 'Espresso frío, cacao oscuro, crema batida y trozos de galleta.',
     price16: 110,
     price20: 130,
     sizes: [
@@ -242,7 +233,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     soldOut: false,
     featured: true,
-    highlightNote: 'Textura cremosa',
+    highlightNote: 'Con galleta',
     imageUrl: '/assets/aistudio/frappe-cookies-mocha.webp',
     sortOrder: 2,
   },
@@ -251,8 +242,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     name: 'Soda Italiana con Perlas Explosivas',
     category: 'Bebidas',
     subcategory: 'Sodas Italianas',
-    description:
-      'Agua mineral gasificada con concentrado natural de fresa silvestre y doble porción de perlas explosivas de fresa y mango.',
+    description: 'Agua mineral con fresa y doble porción de perlas de fresa y mango.',
     price16: 95,
     price20: 115,
     sizes: [
@@ -262,7 +252,7 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
     available: true,
     soldOut: false,
     featured: true,
-    highlightNote: 'Sin cafeína / Refrescante',
+    highlightNote: 'Sin cafeína',
     imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     sortOrder: 3,
   },
@@ -271,20 +261,18 @@ export const INITIAL_MENU_SEED: MenuItem[] = [
 export const INITIAL_POSTS_SEED: PostItem[] = [
   {
     id: 'lanzamiento-soda-perlas',
-    title: 'Nueva combinación: Fresa Silvestre con doble perla explosiva',
+    title: 'Soda de fresa con doble perla explosiva',
     tag: 'Novedad',
-    summary:
-      'Ya disponible en nuestra barra de Boulevard Morazán. Sin cafeína, bien fría y preparada al instante.',
+    summary: 'Ya disponible en barra en 16 oz y 20 oz, bien fría y sin cafeína.',
     imageUrl: '/assets/aistudio/soda-italiana-perlas.webp',
     publishedDate: '02 Dic 2026',
     published: true,
   },
   {
-    id: 'barra-movil-eventos',
-    title: 'Lleva la barra fría de Alaska Ice a tu próximo evento',
-    tag: 'Evento',
-    summary:
-      'Armamos estaciones móviles de iced lattes, frappés y sodas italianas para reuniones de oficina, graduaciones y cumpleaños.',
+    id: 'pedidos-para-llevar',
+    title: 'Pedidos listos para recoger en barra',
+    tag: 'Novedad',
+    summary: 'Escríbenos por WhatsApp con tu tamaño favorito y pasa directo por tu vaso.',
     imageUrl: '/assets/aistudio/frappe-cookies-mocha.webp',
     publishedDate: '28 Nov 2026',
     published: true,

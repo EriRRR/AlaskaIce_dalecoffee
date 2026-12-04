@@ -969,20 +969,20 @@ export function SellerMenuPanel({
       aria-label="Panel de administración de la cafetería"
     >
       <div
-        className="fixed inset-0 bg-[#151210]/55 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-black/75 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-2xl [--bg-canvas:#FFFFFF] [--surface-card:#FFFFFF] [--surface-subtle:#F4F5F7] [--ink-primary:#0D0E12] [--ink-secondary:#4B5563] [--ink-muted:#71717A] [--border-hairline:#E4E4E7] [--accent-cobalt:#1447C6] [--accent-cobalt-hover:#0F379E] bg-[var(--surface-card)] text-[var(--ink-primary)] h-full flex flex-col border-l border-[var(--border-hairline)] shadow-2xl">
+      <div className="relative z-10 w-full max-w-2xl [--bg-canvas:#151820] [--surface-card:#101216] [--surface-subtle:#1B1F28] [--ink-primary:#F5F5F7] [--ink-secondary:#A1A1AA] [--ink-muted:#71717A] [--border-hairline:rgba(255,255,255,0.11)] [--accent-cobalt:#2563EB] [--accent-cobalt-hover:#1D4ED8] bg-[var(--surface-card)] text-[var(--ink-primary)] h-full flex flex-col border-l border-[var(--border-hairline)] shadow-[0_24px_80px_rgba(0,0,0,0.8)]">
         {/* Header: hide CMS details unless authorized */}
         <div className="px-5 sm:px-6 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between gap-4 bg-[var(--bg-canvas)]">
           <div>
             <h2 className="font-display text-xl font-bold text-[var(--ink-primary)]">
-              {role.isStaff ? 'Panel de Administración' : 'Acceso autorizado'}
+              {role.isStaff ? 'Administrar local' : 'Acceso equipo'}
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
               {role.isStaff
-                ? 'Edita toda la web, menú, posts, imágenes y personal autorizado'
+                ? 'Menú, portada y datos del local'
                 : 'Inicia sesión con una cuenta de Google autorizada'}
             </p>
           </div>
@@ -1004,19 +1004,19 @@ export function SellerMenuPanel({
           ) : !user ? (
             <div className="py-10 max-w-sm mx-auto text-center">
               <ShieldCheck
-                className="w-10 h-10 text-[var(--accent-cobalt)] mx-auto mb-3"
+                className="w-10 h-10 text-blue-400 mx-auto mb-3"
                 aria-hidden="true"
               />
               <h3 className="font-display text-2xl font-bold text-[var(--ink-primary)] mb-2">
-                Acceso exclusivo del equipo
+                Acceso del equipo
               </h3>
               <p className="text-sm text-[var(--ink-secondary)] leading-relaxed mb-6">
-                Esta área es privada. Inicia sesión con una cuenta autorizada de la cafetería para acceder al panel de edición.
+                Inicia sesión con una cuenta de Google autorizada para editar el menú.
               </p>
               {authError && (
                 <p
                   role="alert"
-                  className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-4"
+                  className="text-xs text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-lg px-3 py-2 mb-4"
                 >
                   {authError}
                 </p>
@@ -1032,7 +1032,7 @@ export function SellerMenuPanel({
           ) : !role.isStaff ? (
             <div className="py-10 max-w-sm mx-auto text-center">
               <ShieldAlert
-                className="w-10 h-10 text-amber-700 mx-auto mb-3"
+                className="w-10 h-10 text-amber-400 mx-auto mb-3"
                 aria-hidden="true"
               />
               <h3 className="font-display text-xl font-bold text-[var(--ink-primary)] mb-2">
@@ -1043,12 +1043,12 @@ export function SellerMenuPanel({
                 <span className="font-semibold text-[var(--ink-primary)]">
                   {user.email}
                 </span>{' '}
-                no está autorizado para realizar cambios en el sitio. El panel permanece oculto para visitantes no autorizados.
+                no tiene permisos para editar este sitio.
               </p>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-[var(--ink-primary)] text-white text-sm font-semibold rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] bg-white hover:bg-zinc-200 text-[#08090B] text-sm font-bold rounded-lg transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" aria-hidden="true" />
                 <span>Cerrar sesión</span>
@@ -1104,7 +1104,7 @@ export function SellerMenuPanel({
                     }}
                     className={`flex-1 min-w-[72px] px-3 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                       activeTab === tab.id
-                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-sm'
+                        ? 'bg-[#101216] text-white border border-white/10 shadow-sm'
                         : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
@@ -1114,7 +1114,7 @@ export function SellerMenuPanel({
               </div>
 
               {statusMessage && (
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-lg px-3.5 py-2.5">
                   <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{statusMessage}</span>
                 </div>
@@ -1123,7 +1123,7 @@ export function SellerMenuPanel({
               {panelError && (
                 <p
                   role="alert"
-                  className="text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5"
+                  className="text-xs font-medium text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-lg px-3.5 py-2.5"
                 >
                   {panelError}
                 </p>
@@ -1165,7 +1165,7 @@ export function SellerMenuPanel({
                         type="button"
                         disabled={saving}
                         onClick={handleSeedMenu}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-colors"
                       >
                         <Database className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Publicar menú base</span>
@@ -1176,13 +1176,13 @@ export function SellerMenuPanel({
                   {hasExtraCloudItems && (
                     <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-xs text-[var(--ink-secondary)]">
-                        Tienes bebidas anteriores guardadas en la nube. Puedes dejar solo las 3 bebidas principales con un clic.
+                        Hay bebidas adicionales guardadas en la nube. Puedes restaurar las 3 iniciales si lo necesitas.
                       </p>
                       <button
                         type="button"
                         disabled={saving}
                         onClick={handleResetToThreeDrinks}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-colors"
                       >
                         <Database className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Dejar solo 3 bebidas</span>
@@ -1218,7 +1218,7 @@ export function SellerMenuPanel({
                             onChange={(e) =>
                               setMenuForm({ ...menuForm, name: e.target.value })
                             }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                           />
                         </div>
 
@@ -1231,7 +1231,7 @@ export function SellerMenuPanel({
                               <button
                                 type="button"
                                 onClick={() => setShowQuickNewCategory((prev) => !prev)}
-                                className="text-[11px] font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-blue-400 hover:underline cursor-pointer"
                               >
                                 {showQuickNewCategory ? 'Cerrar' : '+ Nueva'}
                               </button>
@@ -1249,7 +1249,7 @@ export function SellerMenuPanel({
                                   subcategory: matchedGroup?.subcategories[0] ?? '',
                                 });
                               }}
-                              className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                              className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                             >
                               {categories.map((cat) => (
                                 <option key={cat.id} value={cat.name}>
@@ -1273,8 +1273,8 @@ export function SellerMenuPanel({
                                   onChange={(e) =>
                                     setQuickNewCategoryName(e.target.value)
                                   }
-                                  placeholder="Ej. Postres"
-                                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                                  placeholder="Nombre de categoría"
+                                  className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                                 />
                                 <button
                                   type="button"
@@ -1282,7 +1282,7 @@ export function SellerMenuPanel({
                                   onClick={() =>
                                     handleCreateCategory(quickNewCategoryName, '', true)
                                   }
-                                  className="px-2.5 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
+                                  className="px-2.5 py-1.5 text-xs font-bold bg-white hover:bg-zinc-200 text-[#08090B] rounded-lg cursor-pointer shrink-0 transition-colors"
                                 >
                                   Crear
                                 </button>
@@ -1298,7 +1298,7 @@ export function SellerMenuPanel({
                               <button
                                 type="button"
                                 onClick={() => setShowQuickNewSubcategory((prev) => !prev)}
-                                className="text-[11px] font-semibold text-[var(--accent-cobalt)] hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-blue-400 hover:underline cursor-pointer"
                               >
                                 {showQuickNewSubcategory ? 'Cerrar' : '+ Nueva'}
                               </button>
@@ -1320,7 +1320,7 @@ export function SellerMenuPanel({
                                         subcategory: e.target.value,
                                       })
                                     }
-                                    className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                                    className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                                   >
                                     <option value="">Sin subcategoría (general)</option>
                                     {subOptions.map((sub) => (
@@ -1350,7 +1350,7 @@ export function SellerMenuPanel({
                                           setQuickNewSubcategoryName(e.target.value)
                                         }
                                         placeholder={`Nueva en ${currentGroup.name}`}
-                                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                                        className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                                       />
                                       <button
                                         type="button"
@@ -1362,7 +1362,7 @@ export function SellerMenuPanel({
                                             true
                                           )
                                         }
-                                        className="px-2.5 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
+                                        className="px-2.5 py-1.5 text-xs font-bold bg-white hover:bg-zinc-200 text-[#08090B] rounded-lg cursor-pointer shrink-0 transition-colors"
                                       >
                                         Agregar
                                       </button>
@@ -1375,21 +1375,21 @@ export function SellerMenuPanel({
                         </div>
                       </div>
 
-                      <div className="space-y-3 p-3.5 bg-white border border-[var(--border-hairline)] rounded-xl">
+                      <div className="space-y-3 p-3.5 bg-[#101216] border border-[var(--border-hairline)] rounded-xl">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                              Tamaños y precios de esta bebida
+                              Tamaños y precios
                             </p>
                             <p className="text-[11px] text-[var(--ink-muted)]">
-                              Deja solo los tamaños disponibles para esta bebida (mín. 1, máx. 6).
+                              Mínimo 1, máximo 6 tamaños por bebida.
                             </p>
                           </div>
                           {menuForm.sizes.length < 6 && (
                             <button
                               type="button"
                               onClick={() => handleAddDrinkSize('')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] text-[var(--ink-primary)] rounded-lg cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-white/15 text-[var(--ink-primary)] rounded-lg cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Agregar tamaño</span>
@@ -1410,8 +1410,8 @@ export function SellerMenuPanel({
                                 onChange={(e) =>
                                   handleUpdateDrinkSize(idx, { label: e.target.value })
                                 }
-                                placeholder="Ej. 12 oz, 16 oz, 24 oz"
-                                className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg"
+                                placeholder="16 oz"
+                                className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                               />
                               <div className="relative w-28 shrink-0">
                                 <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--ink-muted)]">
@@ -1428,7 +1428,7 @@ export function SellerMenuPanel({
                                     })
                                   }
                                   aria-label="Precio en lempiras"
-                                  className="w-full pl-6 pr-2.5 py-2 text-xs sm:text-sm bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-lg tabular-nums"
+                                  className="w-full pl-6 pr-2.5 py-2 text-xs sm:text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
                                 />
                               </div>
                               <button
@@ -1440,7 +1440,7 @@ export function SellerMenuPanel({
                                     ? 'Debe quedar al menos un tamaño'
                                     : 'Quitar tamaño'
                                 }
-                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-rose-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                                className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-rose-400 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed shrink-0"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1460,7 +1460,7 @@ export function SellerMenuPanel({
                                 key={suggestion}
                                 type="button"
                                 onClick={() => handleAddDrinkSize(suggestion)}
-                                className="px-2.5 py-1 text-[11px] font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-hairline)] text-[var(--ink-secondary)] rounded-md cursor-pointer"
+                                className="px-2.5 py-1 text-[11px] font-semibold bg-[var(--surface-subtle)] hover:bg-white/15 text-[var(--ink-secondary)] rounded-md cursor-pointer"
                               >
                                 + {suggestion}
                               </button>
@@ -1484,7 +1484,7 @@ export function SellerMenuPanel({
                               sortOrder: Number(e.target.value),
                             })
                           }
-                          className="w-28 px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
+                          className="w-28 px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg tabular-nums"
                         />
                       </div>
 
@@ -1499,7 +1499,7 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setMenuForm({ ...menuForm, description: e.target.value })
                           }
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg resize-none"
                         />
                       </div>
 
@@ -1525,8 +1525,8 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setMenuForm({ ...menuForm, highlightNote: e.target.value })
                           }
-                          placeholder="Ej. Favorito de la barra"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="Recomendado de la barra"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
 
@@ -1615,7 +1615,7 @@ export function SellerMenuPanel({
                                   {item.name}
                                 </p>
                                 {isSoldOut && (
-                                  <span className="px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-rose-100 text-rose-800 rounded shrink-0">
+                                  <span className="px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded shrink-0">
                                     Agotado
                                   </span>
                                 )}
@@ -1641,14 +1641,14 @@ export function SellerMenuPanel({
                               onClick={() => handleToggleMenuSoldOut(item)}
                               className={`h-9 px-2.5 inline-flex items-center gap-2 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
                                 isSoldOut
-                                  ? 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                                  ? 'bg-rose-500/15 border-rose-500/35 text-rose-300 hover:bg-rose-500/25'
                                   : 'bg-[var(--bg-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)]'
                               }`}
                             >
                               <span
                                 aria-hidden="true"
                                 className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
-                                  isSoldOut ? 'bg-rose-600' : 'bg-zinc-300'
+                                  isSoldOut ? 'bg-rose-500' : 'bg-white/20'
                                 }`}
                               >
                                 <span
@@ -1673,7 +1673,7 @@ export function SellerMenuPanel({
                                 aria-label={`Poner ${item.name} en página principal`}
                                 className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border cursor-pointer ${
                                   item.id === siteConfig.heroProductId
-                                    ? 'border-[var(--accent-cobalt)] bg-[var(--accent-cobalt)]/10 text-[var(--accent-cobalt)]'
+                                    ? 'border-blue-500/50 bg-blue-500/15 text-blue-400'
                                     : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                                 }`}
                               >
@@ -1693,7 +1693,7 @@ export function SellerMenuPanel({
                                 {item.available ? (
                                   <Eye className="w-4 h-4" />
                                 ) : (
-                                  <EyeOff className="w-4 h-4 text-amber-700" />
+                                  <EyeOff className="w-4 h-4 text-amber-400" />
                                 )}
                               </button>
                               <button
@@ -1709,7 +1709,7 @@ export function SellerMenuPanel({
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteMenu(item)}
-                                    className="px-2.5 h-9 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
+                                    className="px-2.5 h-9 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-lg cursor-pointer"
                                   >
                                     Sí
                                   </button>
@@ -1726,7 +1726,7 @@ export function SellerMenuPanel({
                                   type="button"
                                   onClick={() => setConfirmDeleteMenuId(item.id)}
                                   title="Eliminar"
-                                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
+                                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -1752,10 +1752,10 @@ export function SellerMenuPanel({
                   >
                     <div>
                       <h3 className="font-display text-base font-bold">
-                        Crear nueva categoría
+                        Nueva categoría
                       </h3>
                       <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                        Organiza tu menú en categorías principales y sus subcategorías (por ejemplo, Bebidas contiene Cafés Fríos, Frappés y Sodas Italianas).
+                        Organiza tu menú por categorías y subcategorías.
                       </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1768,8 +1768,8 @@ export function SellerMenuPanel({
                           maxLength={60}
                           value={newCategoryName}
                           onChange={(e) => setNewCategoryName(e.target.value)}
-                          placeholder="Ej. Postres, Snacks, Combos"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="Postres, Snacks..."
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
                       <div>
@@ -1781,8 +1781,8 @@ export function SellerMenuPanel({
                           maxLength={60}
                           value={newCategoryFirstSub}
                           onChange={(e) => setNewCategoryFirstSub(e.target.value)}
-                          placeholder="Ej. Galletas, Pasteles"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="Subcategoría inicial"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
                     </div>
@@ -1810,7 +1810,7 @@ export function SellerMenuPanel({
                                 maxLength={60}
                                 value={editingCategoryName}
                                 onChange={(e) => setEditingCategoryName(e.target.value)}
-                                className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                                className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                               />
                               <button
                                 type="button"
@@ -1846,7 +1846,7 @@ export function SellerMenuPanel({
                                     setEditingCategoryName(cat.name);
                                   }}
                                   title="Renombrar categoría"
-                                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-white cursor-pointer"
+                                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[#1B1F28] text-zinc-300 hover:text-white cursor-pointer"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -1856,7 +1856,7 @@ export function SellerMenuPanel({
                                       type="button"
                                       disabled={saving}
                                       onClick={() => handleDeleteCategoryGroup(cat)}
-                                      className="px-2.5 h-8 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
+                                      className="px-2.5 h-8 text-xs font-semibold bg-rose-600 text-white rounded-lg cursor-pointer"
                                     >
                                       Sí
                                     </button>
@@ -1878,7 +1878,7 @@ export function SellerMenuPanel({
                                         ? 'Debe quedar al menos una categoría'
                                         : 'Eliminar categoría'
                                     }
-                                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-white hover:text-rose-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[#1B1F28] text-zinc-300 hover:text-rose-400 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -1898,7 +1898,7 @@ export function SellerMenuPanel({
                             cat.subcategories.map((sub) => (
                               <span
                                 key={sub}
-                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium bg-white border border-[var(--border-hairline)] rounded-lg text-[var(--ink-primary)]"
+                                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium bg-[#1B1F28] border border-[var(--border-hairline)] rounded-lg text-zinc-200"
                               >
                                 <span>{sub}</span>
                                 <button
@@ -1906,7 +1906,7 @@ export function SellerMenuPanel({
                                   disabled={saving}
                                   onClick={() => handleRemoveSubcategoryFromGroup(cat, sub)}
                                   aria-label={`Quitar subcategoría ${sub}`}
-                                  className="w-5 h-5 inline-flex items-center justify-center rounded text-[var(--ink-muted)] hover:text-rose-700 hover:bg-[var(--surface-subtle)] cursor-pointer"
+                                  className="w-5 h-5 inline-flex items-center justify-center rounded text-zinc-400 hover:text-rose-400 hover:bg-white/10 cursor-pointer"
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -1927,7 +1927,7 @@ export function SellerMenuPanel({
                               }))
                             }
                             placeholder={`Nueva subcategoría dentro de ${cat.name}...`}
-                            className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                            className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                           />
                           <button
                             type="button"
@@ -1939,7 +1939,7 @@ export function SellerMenuPanel({
                                 false
                               )
                             }
-                            className="px-3 py-1.5 text-xs font-semibold bg-[var(--ink-primary)] text-white rounded-lg cursor-pointer shrink-0"
+                            className="px-3 py-1.5 text-xs font-bold bg-white hover:bg-zinc-200 text-[#08090B] rounded-lg cursor-pointer shrink-0 transition-colors"
                           >
                             Agregar subcategoría
                           </button>
@@ -1955,7 +1955,7 @@ export function SellerMenuPanel({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      Publicaciones visibles en la sección Novedades
+                      Publicaciones visibles en el inicio
                     </p>
                     <button
                       type="button"
@@ -1970,13 +1970,13 @@ export function SellerMenuPanel({
                   {!hasCloudPosts && (
                     <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-xs text-[var(--ink-secondary)]">
-                        Guarda los posts base en la nube para editarlos o crear nuevos.
+                        Guarda los avisos iniciales en la nube para editarlos.
                       </p>
                       <button
                         type="button"
                         disabled={saving}
                         onClick={handleSeedPosts}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-colors"
                       >
                         <Database className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Publicar posts base</span>
@@ -2011,8 +2011,8 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setPostForm({ ...postForm, title: e.target.value })
                           }
-                          placeholder="Ej. 2x1 en Sodas Italianas este viernes"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="2x1 en Sodas Italianas este viernes"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
 
@@ -2027,7 +2027,7 @@ export function SellerMenuPanel({
                                 tag: e.target.value as PostTag,
                               })
                             }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                           >
                             {POST_TAGS.map((tag) => (
                               <option key={tag} value={tag}>
@@ -2048,7 +2048,7 @@ export function SellerMenuPanel({
                                 publishedDate: e.target.value,
                               })
                             }
-                            className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                           />
                         </div>
                       </div>
@@ -2064,7 +2064,7 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setPostForm({ ...postForm, summary: e.target.value })
                           }
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg resize-none"
                         />
                       </div>
 
@@ -2130,7 +2130,7 @@ export function SellerMenuPanel({
                               <button
                                 type="button"
                                 onClick={() => handleDeletePost(post)}
-                                className="px-2.5 h-9 text-xs font-semibold bg-rose-700 text-white rounded-lg cursor-pointer"
+                                className="px-2.5 h-9 text-xs font-semibold bg-rose-600 text-white rounded-lg cursor-pointer"
                               >
                                 Sí
                               </button>
@@ -2147,7 +2147,7 @@ export function SellerMenuPanel({
                               type="button"
                               onClick={() => setConfirmDeletePostId(post.id)}
                               title="Eliminar post"
-                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
+                              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-400 cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -2180,8 +2180,8 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setWebForm({ ...webForm, locationLabel: e.target.value })
                           }
-                          placeholder="Ej. Tegucigalpa, HN"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="Monjarás, HN"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
 
@@ -2196,19 +2196,19 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setWebForm({ ...webForm, hours: e.target.value })
                           }
-                          placeholder="Ej. 09:00 — 21:00"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="09:00 — 21:00"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
                     </div>
 
-                    <label className="flex items-center justify-between gap-3 p-3 bg-white border border-[var(--border-hairline)] rounded-xl cursor-pointer">
+                    <label className="flex items-center justify-between gap-3 p-3 bg-[#101216] border border-[var(--border-hairline)] rounded-xl cursor-pointer">
                       <div>
                         <span className="block text-xs font-semibold text-[var(--ink-primary)]">
                           Mostrar horario al público
                         </span>
                         <span className="block text-[11px] text-[var(--ink-muted)]">
-                          Desactívalo si prefieres ocultar el horario en la portada y en el menú.
+                          Ocultarlo lo quita de la portada y del menú.
                         </span>
                       </div>
                       <input
@@ -2232,7 +2232,7 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, address: e.target.value })
                         }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
 
@@ -2247,8 +2247,8 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, addressReference: e.target.value })
                         }
-                        placeholder="Opcional (ej. Frente a la rotonda principal)"
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        placeholder="Frente al parque o rotonda"
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
 
@@ -2263,8 +2263,8 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, mapsUrl: e.target.value })
                         }
-                        placeholder="Opcional (https://maps.google.com/...)"
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        placeholder="https://maps.google.com/..."
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
 
@@ -2280,7 +2280,7 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setWebForm({ ...webForm, whatsapp: e.target.value })
                           }
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
                       <div>
@@ -2294,20 +2294,20 @@ export function SellerMenuPanel({
                           onChange={(e) =>
                             setWebForm({ ...webForm, instagram: e.target.value })
                           }
-                          placeholder="Opcional (ej. @alaskaice.hn)"
-                          className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                          placeholder="@alaskaice.hn"
+                          className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                         />
                       </div>
                     </div>
 
                     <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
                       <p className="text-[11px] text-[var(--ink-muted)]">
-                        Genera un código QR permanente para que tus clientes abran el menú sin importar cambios futuros de precios.
+                        Código QR permanente del menú para imprimir en mesa o mostrador.
                       </p>
                       <button
                         type="button"
                         onClick={() => setQrModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer shrink-0 transition-colors"
                       >
                         <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Generar QR del menú</span>
@@ -2322,7 +2322,7 @@ export function SellerMenuPanel({
                     </h3>
                     <div>
                       <label className="block text-xs font-semibold mb-1">
-                        Producto destacado en la página principal
+                        Producto destacado en la portada
                       </label>
                       <select
                         value={webForm.heroProductId}
@@ -2347,7 +2347,7 @@ export function SellerMenuPanel({
                             });
                           }
                         }}
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                       >
                         {items.map((item) => {
                           const isSoldOut = optimisticSoldOut[item.id] ?? item.soldOut;
@@ -2361,7 +2361,7 @@ export function SellerMenuPanel({
                         })}
                       </select>
                       <p className="text-[11px] text-[var(--ink-muted)] mt-1">
-                        Cambia el producto que flota sin fondo ni bordes en la portada principal, su foto, tamaños y precio.
+                        Cambia la bebida principal de la portada, su foto, tamaños y precio.
                       </p>
                     </div>
                     <div>
@@ -2375,7 +2375,7 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, heroTitle: e.target.value })
                         }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg"
                       />
                     </div>
                     <div>
@@ -2389,7 +2389,7 @@ export function SellerMenuPanel({
                         onChange={(e) =>
                           setWebForm({ ...webForm, heroSubtitle: e.target.value })
                         }
-                        className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg resize-none"
+                        className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white border border-[var(--border-hairline)] rounded-lg resize-none"
                       />
                     </div>
                     <ImagePickerField
@@ -2428,8 +2428,8 @@ export function SellerMenuPanel({
                       maxLength={80}
                       value={mediaTitle}
                       onChange={(e) => setMediaTitle(e.target.value)}
-                      placeholder="Nombre de la foto (ej. Frappé de Caramelo)"
-                      className="w-full px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                      placeholder="Nombre de la foto"
+                      className="w-full px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -2458,12 +2458,12 @@ export function SellerMenuPanel({
                         value={mediaUrlInput}
                         onChange={(e) => setMediaUrlInput(e.target.value)}
                         placeholder="O pega un enlace https://..."
-                        className="flex-1 px-3 py-2 text-xs bg-white border border-[var(--border-hairline)] rounded-lg"
+                        className="flex-1 px-3 py-2 text-xs bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                       />
                       <button
                         type="submit"
                         disabled={saving}
-                        className="px-4 py-2 bg-[var(--ink-primary)] text-white text-xs font-semibold rounded-lg cursor-pointer"
+                        className="px-4 py-2 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer transition-colors"
                       >
                         Guardar URL
                       </button>
@@ -2476,14 +2476,14 @@ export function SellerMenuPanel({
                     </p>
                     {mediaAssets.length === 0 ? (
                       <p className="text-xs text-[var(--ink-secondary)]">
-                        Aún no suben imágenes nuevas; arriba puedes subir fotos o usar las {PRESET_GALLERY.length} fotografías originales incluidas.
+                        Aún no hay fotos subidas aquí. Arriba puedes subir imágenes nuevas o usar las {PRESET_GALLERY.length} incluidas.
                       </p>
                     ) : (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {mediaAssets.map((asset) => (
                           <div
                             key={asset.id}
-                            className="border border-[var(--border-hairline)] rounded-xl overflow-hidden bg-white"
+                            className="border border-[var(--border-hairline)] rounded-xl overflow-hidden bg-[#101216]"
                           >
                             <div className="aspect-[4/3] bg-[var(--surface-subtle)]">
                               <ResilientImage
@@ -2501,7 +2501,7 @@ export function SellerMenuPanel({
                                 disabled={saving}
                                 onClick={() => handleDeleteMediaAsset(asset)}
                                 title="Eliminar de galería"
-                                className="text-[var(--ink-muted)] hover:text-rose-700 cursor-pointer shrink-0"
+                                className="text-[var(--ink-muted)] hover:text-rose-400 cursor-pointer shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -2517,18 +2517,18 @@ export function SellerMenuPanel({
               {/* ==================== TAB: EQUIPO (STAFF) ==================== */}
               {activeTab === 'staff' && (
                 <div className="space-y-5">
-                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-2">
+                  <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-1.5">
                     <h3 className="font-display text-base font-bold">
-                      ¿Cómo verificamos quién trabaja en la cafetería?
+                      Permisos del equipo
                     </h3>
                     <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                      Cada guardado pasa por una validación en el servidor de Firebase: la cuenta debe iniciar sesión con Google, tener correo verificado y estar registrada como activa en esta lista autorizada únicamente por el dueño. Cualquier otra persona recibe acceso denegado automáticamente.
+                      Solo el dueño puede autorizar o pausar cuentas de Google para editar el menú y la portada.
                     </p>
                   </div>
 
                   {!role.isOwner ? (
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      Has iniciado sesión como colaborador autorizado. Solo el dueño principal puede agregar o suspender cuentas del equipo.
+                      Has iniciado sesión como colaborador autorizado. Solo el dueño principal puede gestionar el equipo.
                     </p>
                   ) : (
                     <>
@@ -2537,7 +2537,7 @@ export function SellerMenuPanel({
                         className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-2xl space-y-3"
                       >
                         <h4 className="text-xs font-semibold text-[var(--ink-primary)]">
-                          Autorizar nuevo trabajador (cuenta Google)
+                          Autorizar colaborador (cuenta Google)
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <input
@@ -2545,8 +2545,8 @@ export function SellerMenuPanel({
                             maxLength={80}
                             value={newStaffName}
                             onChange={(e) => setNewStaffName(e.target.value)}
-                            placeholder="Nombre (ej. Carlos Barista)"
-                            className="px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            placeholder="Nombre del colaborador"
+                            className="px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                           />
                           <input
                             type="email"
@@ -2554,7 +2554,7 @@ export function SellerMenuPanel({
                             value={newStaffEmail}
                             onChange={(e) => setNewStaffEmail(e.target.value)}
                             placeholder="correo@gmail.com"
-                            className="px-3 py-2 text-sm bg-white border border-[var(--border-hairline)] rounded-lg"
+                            className="px-3 py-2 text-sm bg-[#1A1E26] text-white placeholder:text-zinc-500 border border-[var(--border-hairline)] rounded-lg"
                           />
                         </div>
                         <button
@@ -2569,7 +2569,7 @@ export function SellerMenuPanel({
                       <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-2xl">
                         {staffList.length === 0 ? (
                           <p className="p-4 text-xs text-[var(--ink-secondary)]">
-                            Aún no has agregado colaboradores adicionales. Actualmente solo tú como dueño puedes editar.
+                            Aún no hay colaboradores agregados; actualmente solo tú puedes editar.
                           </p>
                         ) : (
                           staffList.map((member) => (
@@ -2598,12 +2598,12 @@ export function SellerMenuPanel({
                                 >
                                   {member.active ? (
                                     <>
-                                      <UserX className="w-3.5 h-3.5 text-amber-700" />
+                                      <UserX className="w-3.5 h-3.5 text-amber-400" />
                                       <span>Pausar</span>
                                     </>
                                   ) : (
                                     <>
-                                      <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                                      <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
                                       <span>Activar</span>
                                     </>
                                   )}
@@ -2613,7 +2613,7 @@ export function SellerMenuPanel({
                                   disabled={saving}
                                   onClick={() => handleRemoveStaffMember(member)}
                                   title="Quitar del equipo"
-                                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-700 cursor-pointer"
+                                  className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-hairline)] hover:text-rose-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -2653,7 +2653,7 @@ export function SellerMenuPanel({
         <div
           role="status"
           aria-live="polite"
-          className="drawer-panel-enter fixed bottom-5 right-5 sm:right-6 z-[75] max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0D0E12] text-white border border-white/15 shadow-[0_18px_40px_rgba(0,0,0,0.45)] text-xs font-semibold"
+          className="drawer-panel-enter fixed bottom-5 right-5 sm:right-6 z-[75] max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#101216] text-white border border-white/15 shadow-[0_18px_40px_rgba(0,0,0,0.65)] text-xs font-semibold"
         >
           <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 inline-flex items-center justify-center shrink-0">
             <Check className="w-3.5 h-3.5" aria-hidden="true" />

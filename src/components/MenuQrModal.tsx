@@ -103,34 +103,34 @@ export function MenuQrModal({ isOpen, onClose, brandTitle }: MenuQrModalProps) {
       aria-label="Código QR permanente del menú"
     >
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-black/75 backdrop-blur-sm"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-md bg-white text-[#0D0E12] border border-[#E4E4E7] rounded-2xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between gap-3">
+      <div className="relative z-10 w-full max-w-md bg-[#101216] text-[#F5F5F7] border border-white/12 rounded-2xl shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <QrCode className="w-5 h-5 text-[#1447C6] shrink-0" aria-hidden="true" />
-            <h3 className="font-display text-lg font-bold truncate">
-              QR permanente del menú
+            <QrCode className="w-5 h-5 text-blue-400 shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-lg font-bold text-white truncate">
+              QR del menú
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana de QR"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-[#4B5563] hover:text-[#0D0E12] hover:bg-[#F4F5F7] cursor-pointer"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="p-4 bg-[#F4F5F7] border border-[#E4E4E7] rounded-2xl flex flex-col items-center text-center">
+          <div className="p-4 bg-[#161920] border border-white/10 rounded-2xl flex flex-col items-center text-center">
             {qrError ? (
-              <p className="text-xs font-medium text-rose-700 py-12">{qrError}</p>
+              <p className="text-xs font-medium text-rose-300 py-12">{qrError}</p>
             ) : qrPngUrl ? (
-              <div className="p-3 bg-white border border-[#E4E4E7] rounded-xl shadow-xs">
+              <div className="p-3 bg-white rounded-xl shadow-xs">
                 <img
                   src={qrPngUrl}
                   alt={`Código QR del menú de ${brandTitle}`}
@@ -138,27 +138,27 @@ export function MenuQrModal({ isOpen, onClose, brandTitle }: MenuQrModalProps) {
                 />
               </div>
             ) : (
-              <div className="w-48 h-48 flex items-center justify-center text-xs text-[#71717A]">
+              <div className="w-48 h-48 flex items-center justify-center text-xs text-zinc-400">
                 Generando QR...
               </div>
             )}
-            <p className="text-xs font-semibold text-[#0D0E12] mt-3">
+            <p className="text-xs font-semibold text-white mt-3">
               {brandTitle || 'Alaska Ice'}
             </p>
-            <p className="text-[11px] text-[#4B5563] mt-1 leading-relaxed max-w-xs">
-              Este QR abre directamente el menú en vivo y nunca vence. Puedes cambiar precios, bebidas o categorías sin volver a imprimirlo.
+            <p className="text-[11px] text-zinc-400 mt-1 leading-relaxed max-w-xs">
+              Enlace permanente al menú en vivo. No caduca aunque cambien precios o bebidas.
             </p>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-[#0D0E12]">
-                Enlace directo al menú
+              <label className="block text-xs font-semibold text-zinc-200">
+                Enlace del menú
               </label>
               <button
                 type="button"
                 onClick={() => setMenuUrl(getDefaultPermanentMenuUrl())}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1447C6] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-400 hover:underline cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 <span>Usar URL actual</span>
@@ -169,16 +169,16 @@ export function MenuQrModal({ isOpen, onClose, brandTitle }: MenuQrModalProps) {
                 type="url"
                 value={menuUrl}
                 onChange={(e) => setMenuUrl(e.target.value)}
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white border border-[#E4E4E7] rounded-lg font-mono text-[#0D0E12]"
+                className="flex-1 min-w-0 px-3 py-2 text-xs bg-[#1A1E26] border border-white/12 rounded-lg font-mono text-white"
               />
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="px-3 py-2 text-xs font-semibold bg-[#F4F5F7] hover:bg-[#E4E4E7] text-[#0D0E12] rounded-lg inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="px-3 py-2 text-xs font-semibold bg-white/10 hover:bg-white/15 text-white rounded-lg inline-flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                     <span>Copiado</span>
                   </>
                 ) : (
@@ -196,7 +196,7 @@ export function MenuQrModal({ isOpen, onClose, brandTitle }: MenuQrModalProps) {
               type="button"
               disabled={!qrPngUrl}
               onClick={() => handleDownloadFile(qrPngUrl, 'menu-alaska-ice-qr.png')}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#1447C6] hover:bg-[#0F379E] text-white text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white hover:bg-zinc-200 text-[#08090B] text-xs font-bold rounded-lg cursor-pointer disabled:opacity-40"
             >
               <Download className="w-4 h-4" aria-hidden="true" />
               <span>Descargar PNG</span>
@@ -205,7 +205,7 @@ export function MenuQrModal({ isOpen, onClose, brandTitle }: MenuQrModalProps) {
               type="button"
               disabled={!qrSvgDataUrl}
               onClick={() => handleDownloadFile(qrSvgDataUrl, 'menu-alaska-ice-qr.svg')}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#F4F5F7] hover:bg-[#E4E4E7] text-[#0D0E12] text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-40"
             >
               <Download className="w-4 h-4" aria-hidden="true" />
               <span>Descargar SVG</span>
